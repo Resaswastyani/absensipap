@@ -144,8 +144,10 @@ export async function computePayroll(period: string, kind: 'gaji' | 'thr', userI
       if (kind === 'gaji' && e.bpjs_enabled !== 0) {
         const wage = base + fixedAllowance
         // Upah dasar BPJS bisa diatur terpisah per pegawai
-        const kesWage = Number(e.bpjs_kes_base) || wage
-        const tkWage = Number(e.bpjs_tk_base) || wage
+        // Bila salah satu upah dasar diisi, yang kosong berarti tidak ikut program itu
+        const custom = e.bpjs_kes_base != null || e.bpjs_tk_base != null
+        const kesWage = custom ? Number(e.bpjs_kes_base ?? 0) : wage
+        const tkWage = custom ? Number(e.bpjs_tk_base ?? 0) : wage
         const kesBase = Math.min(kesWage, Number(s.bpjs_kes_max) || kesWage)
         const jpBase = Math.min(tkWage, Number(s.jp_max) || tkWage)
         const r = Math.round

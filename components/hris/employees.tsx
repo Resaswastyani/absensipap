@@ -389,7 +389,7 @@ function ProfileEditor({ d, onCancel, onSaved }: { d: ProfileData; onCancel: () 
                 </Field>
                 <Field label="Ikut BPJS" htmlFor="sal-bpjs"><div className="flex h-10 items-center"><Switch id="sal-bpjs" checked={salary.bpjs_enabled} onCheckedChange={(c: boolean) => setSalary({ ...salary, bpjs_enabled: c })} /></div></Field>
                 {([['bpjs_kes_base', 'Upah dasar BPJS Kesehatan'], ['bpjs_tk_base', 'Upah dasar BPJS Ketenagakerjaan']] as const).map(([k, l]) => (
-                  <Field key={k} label={l} htmlFor={`sal-${k}`} hint="Kosongkan untuk memakai gaji pokok + tunjangan tetap.">
+                  <Field key={k} label={l} htmlFor={`sal-${k}`} hint="Kosongkan keduanya untuk memakai gaji pokok + tunjangan tetap. Bila hanya satu diisi, program yang kosong tidak dipotong.">
                     <div className="relative"><span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-sm text-muted-foreground">Rp</span>
                       <Input id={`sal-${k}`} inputMode="numeric" className="money pl-9" value={salary[k] ? Number(salary[k]).toLocaleString('id-ID') : ''} onChange={(e) => setSalary({ ...salary, [k]: e.target.value.replace(/\D/g, '') })} /></div>
                   </Field>
