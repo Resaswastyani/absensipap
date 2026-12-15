@@ -28,6 +28,8 @@ export const salarySchema = z.object({
   base_salary: z.coerce.number().min(0).max(1e12),
   overtime_rate: z.coerce.number().min(0).max(1e10).optional().nullable().catch(null),
   bpjs_enabled: z.boolean().default(true),
+  bpjs_kes_base: z.coerce.number().min(0).max(1e12).optional().nullable().catch(null),
+  bpjs_tk_base: z.coerce.number().min(0).max(1e12).optional().nullable().catch(null),
   components: z.array(z.object({
     code: z.string().max(30).optional(), name: z.string().trim().min(1).max(100),
     kind: z.enum(['pendapatan', 'potongan']), amount: z.coerce.number().min(0).max(1e12), taxable: z.boolean().default(true),

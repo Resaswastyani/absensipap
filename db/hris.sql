@@ -208,6 +208,10 @@ CREATE TABLE IF NOT EXISTS employee_salaries (
   CONSTRAINT fk_sal_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- Upah dasar BPJS bila berbeda dari gaji pokok + tunjangan tetap (mis. pegawai upah harian/jam)
+ALTER TABLE employee_salaries ADD COLUMN IF NOT EXISTS bpjs_kes_base DECIMAL(15,2) NULL;
+ALTER TABLE employee_salaries ADD COLUMN IF NOT EXISTS bpjs_tk_base DECIMAL(15,2) NULL;
+
 -- Pendapatan / potongan tambahan per periode (sekali bayar)
 CREATE TABLE IF NOT EXISTS payroll_adjustments (
   id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,

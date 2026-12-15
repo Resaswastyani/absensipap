@@ -60,13 +60,16 @@ export async function computePayroll(period: string, kind: 'gaji' | 'thr', userI
   const run = await queryOne<{ id: number; status: string }>('SELECT id, status FROM payroll_runs WHERE period = ? AND kind = ?', [period, kind])
   if (run && run.status !== 'draft') throw new ApiError(409, 'Payroll periode ini sudah final/terkunci.')
 
-  const employees = await query<{ id: number; name: string; base_salary: number | null; overtime_rate: number | null; components: unknown; bpjs_enabled: number | null; ptkp_status: string | null; join_date: string | null }>(
-    `SELECT u.id, u.name, s.base_salary, s.overtime_rate, s.components, s.bpjs_enabled, p.ptkp_status, p.join_date
+  // Ikut dihitung: punya struktur gaji, atau (gaji bulanan) punya pendapatan tambahan di periode ini
+  const employees = await query<{ id: number; name: string; base_salary: number | null; overtime_rate: number | null; components: unknown; bpjs_enabled: number | null; bpjs_kes_base: number | null; bpjs_tk_base: number | null; ptkp_status: string | null; join_date: string | null }>(
+    `SELECT u.id, u.name, s.base_salary, s.overtime_rate, s.components, s.bpjs_enabled, s.bpjs_kes_base, s.bpjs_tk_base, p.ptkp_status, p.join_date
        FROM users u
-       JOIN employee_salaries s ON s.user_id = u.id
+       LEFT JOIN employee_salaries s ON s.user_id = u.id
        LEFT JOIN employee_profiles p ON p.user_id = u.id
-      WHERE u.is_active = 1 AND (u.role = 'employee' OR u.can_attend = 1) AND s.base_salary > 0
+      WHERE u.is_active = 1 AND (u.role = 'employee' OR u.can_attend = 1)
+        AND (s.user_id IS NOT NULL OR (? = 'gaji' AND EXISTS (SELECT 1 FROM payroll_adjustments a WHERE a.user_id = u.id AND a.period = ? AND a.kind = 'pendapatan')))
       ORDER BY u.name`,
+    [kind, period],
   )
   const { start, end } = payrollWindow(period, Number(s.cutoff_day))
 
@@ -102,7 +105,8 @@ export async function computePayroll(period: string, kind: 'gaji' | 'thr', userI
         }
         // Lembur disetujui di periode
         const ot = await query<{ amount: number; payload: unknown }>(
-          "SELECT amount, payload FROM hr_requests WHERE user_id = ? AND type = 'lembur' AND status = 'disetujui' AND start_date BETWEEN ? AND ?",
+          // Lembur hasil impor Altius sudah dibayar lewat pendapatan yang diunggah di Altius
+          "SELECT amount, payload FROM hr_requests WHERE user_id = ? AND type = 'lembur' AND status = 'disetujui' AND start_date BETWEEN ? AND ? AND COALESCE(JSON_UNQUOTE(JSON_EXTRACT(payload, '$.sumber')), '') <> 'Altius'",
           [e.id, start, end],
         )
         const hourly = Number(e.overtime_rate) || (base + fixedAllowance) / Number(s.overtime_divisor || 173)
@@ -128,6 +132,8 @@ export async function computePayroll(period: string, kind: 'gaji' | 'thr', userI
         }
       }
 
+      // Baris bernilai 0 (mis. gaji pokok pegawai upah harian) tidak ditampilkan di slip
+      for (let i = earnings.length - 1; i >= 0; i--) if (!earnings[i].amount) earnings.splice(i, 1)
       const gross = earnings.reduce((t, x) => t + x.amount, 0)
       const taxableGross = earnings.filter((x) => x.taxable !== false).reduce((t, x) => t + x.amount, 0)
 
@@ -137,14 +143,18 @@ export async function computePayroll(period: string, kind: 'gaji' | 'thr', userI
       const ptkp = PTKP[e.ptkp_status ?? 'TK/0'] ?? PTKP['TK/0']
       if (kind === 'gaji' && e.bpjs_enabled !== 0) {
         const wage = base + fixedAllowance
-        const kesBase = Math.min(wage, Number(s.bpjs_kes_max) || wage)
-        const jpBase = Math.min(wage, Number(s.jp_max) || wage)
-        const kesE = kesBase * Number(s.bpjs_kes_employee) / 100, kesC = kesBase * Number(s.bpjs_kes_company) / 100
-        const jhtE = wage * Number(s.jht_employee) / 100, jhtC = wage * Number(s.jht_company) / 100
-        const jpE = jpBase * Number(s.jp_employee) / 100, jpC = jpBase * Number(s.jp_company) / 100
-        const jkk = wage * Number(s.jkk_company) / 100, jkm = wage * Number(s.jkm_company) / 100
-        bpjsEmp = Math.round(kesE + jhtE + jpE)
-        bpjsCo = Math.round(kesC + jhtC + jpC + jkk + jkm)
+        // Upah dasar BPJS bisa diatur terpisah per pegawai
+        const kesWage = Number(e.bpjs_kes_base) || wage
+        const tkWage = Number(e.bpjs_tk_base) || wage
+        const kesBase = Math.min(kesWage, Number(s.bpjs_kes_max) || kesWage)
+        const jpBase = Math.min(tkWage, Number(s.jp_max) || tkWage)
+        const r = Math.round
+        const kesE = r(kesBase * Number(s.bpjs_kes_employee) / 100), kesC = r(kesBase * Number(s.bpjs_kes_company) / 100)
+        const jhtE = r(tkWage * Number(s.jht_employee) / 100), jhtC = r(tkWage * Number(s.jht_company) / 100)
+        const jpE = r(jpBase * Number(s.jp_employee) / 100), jpC = r(jpBase * Number(s.jp_company) / 100)
+        const jkk = r(tkWage * Number(s.jkk_company) / 100), jkm = r(tkWage * Number(s.jkm_company) / 100)
+        bpjsEmp = kesE + jhtE + jpE
+        bpjsCo = kesC + jhtC + jpC + jkk + jkm
         bpjsLines.push({ name: 'BPJS Kesehatan', amount: Math.round(kesE) }, { name: 'BPJS JHT', amount: Math.round(jhtE) }, { name: 'BPJS JP', amount: Math.round(jpE) })
         // PPh21 metode disetahunkan
         const brutoBulan = taxableGross + kesC + jkk + jkm
@@ -160,6 +170,7 @@ export async function computePayroll(period: string, kind: 'gaji' | 'thr', userI
         pph21 = Math.max(0, Math.round(progressiveTax(pkpOf(annual + taxableGross)) - progressiveTax(pkpOf(annual))))
       }
 
+      if (gross === 0 && bpjsEmp === 0) continue
       const otherDeductions = deductions.reduce((t, x) => t + x.amount, 0)
       const thp = gross - otherDeductions - bpjsEmp - pph21
       const details = { earnings, deductions, bpjs: bpjsLines, bpjs_company: bpjsCo, pph21, window: { start, end } }
