@@ -34,6 +34,22 @@ export const ATTENDANCE_COLUMNS = `a.id, a.user_id, a.work_date, a.status, a.lat
   (a.check_out_photo IS NOT NULL) AS has_out_photo, l.name AS location_name, a.note`
 
 export async function resolveShift(user: CurrentUser, date = nowJakarta().date) {
+  const shift = await baseShift(user, date)
+  // Dispensasi jam kerja dari HRIS (mis. Ramadan): tambahan toleransi terlambat
+  try {
+    const d = await queryOne<{ extra: number | null }>(
+      `SELECT MAX(extra_minutes) AS extra FROM work_dispensations
+        WHERE ? BETWEEN date_from AND date_to AND (user_id IS NULL OR user_id = ?) AND (department_id IS NULL OR department_id = ?)`,
+      [date, user.id, user.department_id ?? 0],
+    )
+    if (d?.extra) return { ...shift, tolerance: Number(shift.tolerance) + Number(d.extra) }
+  } catch {
+    /* tabel HRIS belum dimigrasi */
+  }
+  return shift
+}
+
+async function baseShift(user: CurrentUser, date: string) {
   // Jadwal khusus dari HRIS (tukar shift / roster) mengalahkan shift bawaan.
   try {
     const assigned = await queryOne<{ is_off: number; name: string | null; start_time: string | null; end_time: string | null; late_tolerance_minutes: number | null }>(

@@ -9,7 +9,7 @@ import { shortDate } from '@/lib/format'
 import { Badge, Button, PageHeader, StatCard, Tabs, useToast } from '../kit'
 import { Input, NativeSelect } from '../ui/input'
 import { CrudTable } from './crud'
-import { periodLabel, ReqStatus, rupiah, thisMonth, Toolbar } from './ui'
+import { periodLabel, ReqStatus, rupiah, thisMonth, Toolbar, useUrlState } from './ui'
 
 type R = Record<string, unknown> & { id: number }
 type Run = { id: number; period: string; kind: string; status: string }
@@ -93,7 +93,7 @@ export function BonusPage() {
 /* Kantin                                                              */
 /* ------------------------------------------------------------------ */
 export function CanteenPage() {
-  const [tab, setTab] = useState<'makan' | 'kantin'>('makan')
+  const [tab, setTab] = useUrlState<'makan' | 'kantin'>('tab', 'makan')
   const [month, setMonth] = useState(thisMonth())
   const [canteen, setCanteen] = useState('')
   const { rows: canteens, reload: reloadCanteens } = useRows('canteens', {})
@@ -212,7 +212,7 @@ const RESULTS = [
 const RESULT_LABEL = Object.fromEntries(RESULTS.map((r) => [r.value, r.label]))
 
 export function VisitsPage() {
-  const [tab, setTab] = useState<'kunjungan' | 'toko'>('kunjungan')
+  const [tab, setTab] = useUrlState<'kunjungan' | 'toko'>('tab', 'kunjungan')
   const [month, setMonth] = useState(thisMonth())
   const [store, setStore] = useState('')
   const { rows: stores, reload: reloadStores } = useRows('stores', {})

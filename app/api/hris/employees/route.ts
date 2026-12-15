@@ -1,4 +1,6 @@
-import { ok, route } from '@/lib/server/api'
+import { z } from 'zod'
+import { createEmployee } from '@/lib/server/hris/people'
+import { audit, ok, parseBody, route } from '@/lib/server/api'
 import { query } from '@/lib/server/db'
 
 /** Direktori pegawai lengkap untuk HR. */
@@ -33,4 +35,28 @@ export const GET = route({ menu: 'pegawai' }, async ({ req }) => {
     vals,
   )
   return ok(rows)
+})
+
+const createSchema = z.object({
+  name: z.string().trim().min(2, 'Nama wajib diisi.').max(120),
+  nip: z.string().trim().regex(/^[A-Za-z0-9.-]{1,30}$/, 'NIP tidak valid.').optional().nullable().or(z.literal('')).transform((v) => v || null),
+  email: z.string().trim().email('Email tidak valid.').max(150).optional().nullable().or(z.literal('')).transform((v) => v || null),
+  phone: z.string().trim().max(30).optional().nullable().transform((v) => v || null),
+  position: z.string().trim().max(100).optional().nullable().transform((v) => v || null),
+  gender: z.enum(['L', 'P']).optional().nullable().or(z.literal('')).transform((v) => v || null),
+  join_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().nullable().or(z.literal('')).transform((v) => v || null),
+  department_id: z.coerce.number().int().positive().optional().nullable().catch(null),
+  jabatan_id: z.coerce.number().int().positive().optional().nullable().catch(null),
+  level_id: z.coerce.number().int().positive().optional().nullable().catch(null),
+  status_pekerjaan_id: z.coerce.number().int().positive().optional().nullable().catch(null),
+  branch_id: z.coerce.number().int().positive().optional().nullable().catch(null),
+  atasan_id: z.coerce.number().int().positive().optional().nullable().catch(null),
+})
+
+/** Tambah data pegawai (khusus HRIS; akun absensi diaktifkan dari aplikasi Absensi). */
+export const POST = route({ menu: 'pegawai' }, async ({ req, user, ip }) => {
+  const b = await parseBody(req, createSchema)
+  const r = await createEmployee(b)
+  await audit(user.id, 'hris_employee_create', 'user', r.id, { nip: r.nip }, ip)
+  return ok(r, { status: 201 })
 })

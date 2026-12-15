@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { REQUEST_TYPE_MAP } from '@/lib/hris/types'
 import { ApiError, ok, route } from '@/lib/server/api'
 import { query } from '@/lib/server/db'
+import { canMenu } from '@/lib/server/auth'
 import { monthRange, nowJakarta } from '@/lib/server/time'
 
 type Col = { key: string; label: string; kind?: 'number' | 'money' | 'date' }
@@ -100,15 +101,109 @@ const REPORTS: Record<string, Report> = {
   },
 }
 
+const NIP = "COALESCE(JSON_UNQUOTE(JSON_EXTRACT(p.personal, '$.nip_altius')), u.nik)"
+
+/** Laporan per jenis pengajuan (seperti menu Laporan di Altius). */
+function requestReport(title: string, types: string[]): Report {
+  return {
+    title,
+    columns: [
+      { key: 'request_no', label: 'No.' }, { key: 'nik', label: 'NIP' }, { key: 'name', label: 'Nama' }, { key: 'department', label: 'Divisi' },
+      ...(types.length > 1 ? [{ key: 'jenis', label: 'Jenis' }] : []),
+      { key: 'summary', label: 'Ringkasan' }, { key: 'start_date', label: 'Mulai', kind: 'date' as const }, { key: 'end_date', label: 'Selesai', kind: 'date' as const },
+      { key: 'amount', label: 'Nilai', kind: 'number' as const }, { key: 'status', label: 'Status' },
+    ],
+    sql: `SELECT r.request_no, ${NIP} AS nik, u.name, d.name AS department, r.type AS jenis, r.summary, r.start_date, r.end_date, r.amount, r.status
+          ${REQ_BASE} LEFT JOIN employee_profiles p ON p.user_id = u.id
+          WHERE r.type IN (${types.map((t) => `'${t}'`).join(',')}) AND ((r.start_date <= ? AND COALESCE(r.end_date, r.start_date) >= ?) OR (r.start_date IS NULL AND DATE(r.created_at) BETWEEN ? AND ?))
+          ORDER BY COALESCE(r.start_date, DATE(r.created_at)), u.name`,
+    params: ({ start, end }) => [end, start, start, end],
+  }
+}
+
+Object.assign(REPORTS, {
+  lap_cuti: requestReport('Laporan Cuti Pegawai', ['cuti']),
+  lap_izin: requestReport('Laporan Izin Pegawai', ['izin']),
+  lap_izin_keluar: requestReport('Laporan Izin Keluar Kantor', ['izin_keluar']),
+  lap_klaim: requestReport('Laporan Klaim Pegawai', ['klaim']),
+  lap_dinas: requestReport('Laporan Dinas Pegawai', ['estimasi_dinas', 'dinas']),
+  lap_sp: requestReport('Laporan Surat Peringatan', ['sp']),
+  lap_status: requestReport('Laporan Perubahan Status', ['perubahan_status']),
+  lap_resign: requestReport('Laporan Pengunduran Diri', ['resign']),
+  lap_mainpower: requestReport('Laporan Man Power', ['mainpower', 'ptk']),
+  kunjungan: {
+    title: 'Laporan Kunjungan Pegawai',
+    columns: [
+      { key: 'date', label: 'Tanggal', kind: 'date' }, { key: 'name', label: 'Pegawai' }, { key: 'store', label: 'Toko' },
+      { key: 'time_in', label: 'Datang' }, { key: 'time_out', label: 'Pulang' }, { key: 'result', label: 'Hasil' }, { key: 'note', label: 'Catatan' },
+    ],
+    sql: `SELECT v.date, u.name, CONCAT(s.code, ' · ', s.name) AS store, TIME_FORMAT(v.time_in, '%H:%i') AS time_in, TIME_FORMAT(v.time_out, '%H:%i') AS time_out, v.result, v.note
+          FROM store_visits v JOIN users u ON u.id = v.user_id JOIN stores s ON s.id = v.store_id WHERE v.date BETWEEN ? AND ? ORDER BY v.date, u.name`,
+    params: ({ start, end }) => [start, end],
+  },
+  shift: {
+    title: 'Laporan Shift Karyawan',
+    columns: [
+      { key: 'date', label: 'Tanggal', kind: 'date' }, { key: 'nik', label: 'NIP' }, { key: 'name', label: 'Nama' }, { key: 'department', label: 'Divisi' },
+      { key: 'shift', label: 'Shift' }, { key: 'jam', label: 'Jam' }, { key: 'source', label: 'Sumber' },
+    ],
+    sql: `SELECT a.date, u.nik, u.name, d.name AS department, IF(a.is_off, 'OFF', s.name) AS shift,
+            IF(a.is_off, '', CONCAT(TIME_FORMAT(s.start_time, '%H:%i'), '–', TIME_FORMAT(s.end_time, '%H:%i'))) AS jam, a.source
+          FROM shift_assignments a JOIN users u ON u.id = a.user_id LEFT JOIN departments d ON d.id = u.department_id LEFT JOIN shifts s ON s.id = a.shift_id
+          WHERE a.date BETWEEN ? AND ? ORDER BY a.date, u.name`,
+    params: ({ start, end }) => [start, end],
+  },
+  pendapatan: {
+    title: 'Laporan Pendapatan & Potongan Tambahan',
+    columns: [
+      { key: 'nik', label: 'NIP' }, { key: 'name', label: 'Nama' }, { key: 'kind', label: 'Jenis' }, { key: 'item', label: 'Keterangan' },
+      { key: 'amount', label: 'Nominal', kind: 'money' },
+    ],
+    sql: `SELECT ${NIP} AS nik, u.name, a.kind, a.name AS item, a.amount FROM payroll_adjustments a JOIN users u ON u.id = a.user_id
+          LEFT JOIN employee_profiles p ON p.user_id = u.id WHERE a.period = ? AND a.amount <> 0 ORDER BY nik, a.kind`,
+    params: ({ month }) => [month],
+  },
+  pph21: {
+    title: 'Proses PPh21',
+    columns: [
+      { key: 'nik', label: 'NIP' }, { key: 'name', label: 'Nama' }, { key: 'npwp', label: 'NPWP' }, { key: 'ptkp', label: 'PTKP' },
+      { key: 'jenis', label: 'Jenis' }, { key: 'gross', label: 'Penghasilan bruto', kind: 'money' }, { key: 'pph21', label: 'PPh21', kind: 'money' },
+    ],
+    sql: `SELECT ${NIP} AS nik, u.name, p.npwp, COALESCE(p.ptkp_status, 'TK/0') AS ptkp, UPPER(r.kind) AS jenis, i.gross, i.pph21
+          FROM payroll_items i JOIN payroll_runs r ON r.id = i.run_id JOIN users u ON u.id = i.user_id LEFT JOIN employee_profiles p ON p.user_id = u.id
+          WHERE r.period = ? ORDER BY nik, r.kind`,
+    params: ({ month }) => [month],
+  },
+  bpjs: {
+    title: 'Proses BPJS',
+    columns: [
+      { key: 'nik', label: 'NIP' }, { key: 'name', label: 'Nama' }, { key: 'no_kes', label: 'No. BPJS Kes' }, { key: 'no_tk', label: 'No. BPJS TK' },
+      { key: 'kes', label: 'Kesehatan (pegawai)', kind: 'money' }, { key: 'jht', label: 'JHT (pegawai)', kind: 'money' },
+      { key: 'jp', label: 'JP (pegawai)', kind: 'money' }, { key: 'bpjs_employee', label: 'Total pegawai', kind: 'money' },
+      { key: 'bpjs_company', label: 'Total perusahaan', kind: 'money' },
+    ],
+    sql: `SELECT ${NIP} AS nik, u.name, p.bpjs_kesehatan AS no_kes, p.bpjs_ketenagakerjaan AS no_tk,
+            IF(JSON_VALUE(i.details, '$.bpjs[0].name') = 'BPJS Kesehatan', JSON_VALUE(i.details, '$.bpjs[0].amount'), NULL) AS kes,
+            IF(JSON_VALUE(i.details, '$.bpjs[1].name') = 'BPJS JHT', JSON_VALUE(i.details, '$.bpjs[1].amount'), NULL) AS jht,
+            IF(JSON_VALUE(i.details, '$.bpjs[2].name') = 'BPJS JP', JSON_VALUE(i.details, '$.bpjs[2].amount'), NULL) AS jp,
+            i.bpjs_employee, i.bpjs_company
+          FROM payroll_items i JOIN payroll_runs r ON r.id = i.run_id JOIN users u ON u.id = i.user_id LEFT JOIN employee_profiles p ON p.user_id = u.id
+          WHERE r.period = ? AND r.kind = 'gaji' AND (i.bpjs_employee > 0 OR i.bpjs_company > 0) ORDER BY nik`,
+    params: ({ month }) => [month],
+  },
+} satisfies Record<string, Report>)
+
 function csvCell(v: unknown) {
   const s = v == null ? '' : String(v)
   const safe = /^[=+\-@]/.test(s) ? `'${s}` : s // cegah formula injection di Excel
   return /[",\n;]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe
 }
 
-export const GET = route({ menu: 'laporan' }, async ({ req }) => {
+export const GET = route('any', async ({ req, user }) => {
   const sp = req.nextUrl.searchParams
   const key = sp.get('type') ?? ''
+  const payrollReport = ['payroll', 'pph21', 'bpjs', 'pendapatan'].includes(key)
+  if (!canMenu(user, 'laporan') && !(payrollReport && canMenu(user, 'payroll'))) throw new ApiError(403, 'Anda tidak memiliki akses.')
   const rep = REPORTS[key]
   if (!rep) {
     if (key === '') return ok(Object.entries(REPORTS).map(([k, r]) => ({ key: k, title: r.title })))

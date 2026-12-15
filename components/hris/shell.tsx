@@ -2,8 +2,8 @@
 
 import { useEffect, useState, type ReactNode } from 'react'
 import Link from 'next/link'
-import { usePathname } from 'next/navigation'
-import { ArrowLeftRight, Fingerprint, LogOut, Menu, Moon, Sun, X } from 'lucide-react'
+import { usePathname, useSearchParams } from 'next/navigation'
+import { ArrowLeftRight, ChevronDown, Fingerprint, House, LogOut, Menu, Moon, Sun, X } from 'lucide-react'
 import { api } from '@/lib/client'
 import { cn } from '@/lib/utils'
 import { Avatar, ToastProvider } from '../kit'
@@ -45,8 +45,23 @@ export function HrisShell({ user, children }: { user: HrisUser; children: ReactN
   const isAdmin = user.role === 'admin'
   const allowed = (i: HrisNavItem) => isAdmin || (!i.adminOnly && (!i.menu || user.menus.includes(i.menu)))
   const groups = HRIS_NAV.map((g) => ({ ...g, items: g.items.filter(allowed) })).filter((g) => g.items.length > 0)
-  const isActive = (i: HrisNavItem) => (i.exact ? pathname === i.href : pathname === i.href || pathname.startsWith(`${i.href}/`))
-  const current = groups.flatMap((g) => g.items).find(isActive)
+  const search = useSearchParams()
+  // Cocokkan path + query: submenu dengan filter paling spesifik yang cocok menjadi aktif
+  const score = (i: HrisNavItem) => {
+    const [path, qs] = i.href.split('?')
+    if (i.exact ? pathname !== path : !(pathname === path || pathname.startsWith(`${path}/`))) return -1
+    const want = new URLSearchParams(qs ?? '')
+    let n = 0
+    for (const [k, v] of want) { if ((search.get(k) ?? '') !== v) return -1; n++ }
+    return n + (pathname === path ? 0.5 : 0)
+  }
+  const allItems = groups.flatMap((g) => g.items)
+  const best = allItems.reduce<{ it: HrisNavItem | null; s: number }>((acc, it) => { const sc = score(it); return sc > acc.s ? { it, s: sc } : acc }, { it: null, s: -1 }).it
+  const isActive = (i: HrisNavItem) => Boolean(best && i.href === best.href)
+  const current = best
+  const activeGroup = groups.find((g) => best && g.items.includes(best))?.label
+  const [open, setOpen] = useState<Record<string, boolean>>({})
+  useEffect(() => { if (activeGroup) setOpen((o) => ({ ...o, [activeGroup]: true })) }, [activeGroup])
   const backHref = isAdmin ? '/admin' : '/karyawan'
 
   useEffect(() => { setDrawer(false) }, [pathname])
@@ -56,28 +71,54 @@ export function HrisShell({ user, children }: { user: HrisUser; children: ReactN
     window.location.href = '/login'
   }
 
+  const link = (it: HrisNavItem, compact: boolean, sub: boolean) => {
+    const Icon = it.icon
+    const active = isActive(it)
+    return (
+      <Link key={it.href} href={it.href} aria-current={active ? 'page' : undefined}
+        className={cn('side-link relative flex items-center gap-3 rounded-md font-medium transition-colors',
+          sub ? 'min-h-8 py-1.5 pr-3 pl-[42px] text-[13px]' : 'h-9 px-3 text-[13.5px]', compact && !sub && 'justify-center lg:justify-start')}>
+        {Icon && <Icon className="size-[17px] shrink-0 opacity-90" />}
+        <span className={cn(sub ? 'leading-snug' : 'truncate', compact && !sub && 'hidden lg:inline')}>{it.label}</span>
+        {it.badge === 'inbox' && inbox > 0 && (
+          <span className={cn('ml-auto rounded-full bg-[#1ea7dc] px-1.5 text-[11px] leading-[18px] font-semibold text-white', compact && 'absolute top-1 right-1 lg:static')}>{inbox}</span>
+        )}
+      </Link>
+    )
+  }
+
   const nav = (compact: boolean) => (
-    <nav className="flex flex-1 flex-col gap-5 overflow-y-auto px-3 py-4" aria-label="Navigasi HRIS">
-      {groups.map((g) => (
-        <div key={g.label} className="grid gap-0.5">
-          <p className={cn('side-group mb-1 px-3 text-[11px] font-medium', compact && 'lg:block hidden')}>{g.label}</p>
-          {g.items.map((it) => {
-            const Icon = it.icon
-            const active = isActive(it)
-            const link = (
-              <Link href={it.href} aria-current={active ? 'page' : undefined} aria-label={it.label}
-                className={cn('side-link relative flex h-9 items-center gap-3 rounded-md px-3 text-[13.5px] font-medium transition-colors', compact && 'justify-center lg:justify-start')}>
-                <Icon className="size-[17px] shrink-0 opacity-90" />
-                <span className={cn('truncate', compact && 'hidden lg:inline')}>{it.label}</span>
-                {it.badge === 'inbox' && inbox > 0 && (
-                  <span className={cn('ml-auto rounded-full bg-[#1ea7dc] px-1.5 text-[11px] leading-[18px] font-semibold text-white', compact && 'absolute top-1 right-1 lg:static')}>{inbox}</span>
-                )}
-              </Link>
-            )
-            return compact ? <div key={it.href} className="lg:contents"><div className="lg:hidden"><Tip label={it.label} side="right">{link}</Tip></div><div className="hidden lg:block">{link}</div></div> : <div key={it.href}>{link}</div>
-          })}
-        </div>
-      ))}
+    <nav className="flex flex-1 flex-col gap-1 overflow-y-auto px-3 py-4" aria-label="Navigasi HRIS">
+      {groups.map((g, gi) => {
+        if (g.flat) {
+          return (
+            <div key={g.label} className="mb-3 grid gap-0.5">
+              {g.items.map((it) => compact
+                ? <div key={it.href} className="lg:contents"><div className="lg:hidden"><Tip label={it.label} side="right">{link(it, true, false)}</Tip></div><div className="hidden lg:block">{link(it, true, false)}</div></div>
+                : link(it, false, false))}
+            </div>
+          )
+        }
+        const Icon = g.icon
+        const isOpen = Boolean(open[g.label])
+        const hasActive = g.label === activeGroup
+        return (
+          <div key={g.label} className="grid gap-0.5">
+            {gi > 0 && groups[gi - 1].flat && <p className={cn('side-group mb-1 px-3 text-[11px] font-medium', compact && 'hidden lg:block')}>Administrasi HR</p>}
+            {/* Mode ringkas (tablet): ikon grup menuju submenu pertama */}
+            {compact && <div className="lg:hidden"><Tip label={g.label} side="right">
+              <Link href={g.items[0].href} aria-label={g.label} className={cn('side-link flex h-9 items-center justify-center rounded-md')} aria-current={hasActive ? 'page' : undefined}><Icon className="size-[17px]" /></Link>
+            </Tip></div>}
+            <button type="button" onClick={() => setOpen((o) => ({ ...o, [g.label]: !isOpen }))} aria-expanded={isOpen}
+              className={cn('side-link flex h-9 w-full items-center gap-3 rounded-md px-3 text-left text-[13.5px] font-medium transition-colors', hasActive && 'text-white', compact && 'hidden lg:flex')}>
+              <Icon className="size-[17px] shrink-0 opacity-90" />
+              <span className="truncate">{g.label}</span>
+              <ChevronDown className={cn('ml-auto size-3.5 shrink-0 opacity-60 transition-transform', isOpen && 'rotate-180')} />
+            </button>
+            {isOpen && <div className={cn('grid gap-0.5 pb-1', compact && 'hidden lg:grid')}>{g.items.map((it) => link(it, compact, true))}</div>}
+          </div>
+        )
+      })}
     </nav>
   )
 
@@ -171,7 +212,7 @@ export function HrisShell({ user, children }: { user: HrisUser; children: ReactN
           <nav aria-label="Navigasi HRIS" className="fixed inset-x-0 bottom-0 z-30 border-t bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
             <div className="mx-auto flex max-w-lg items-stretch justify-around px-2 py-1.5">
               {HRIS_MOBILE.map((it) => {
-                const Icon = it.icon
+                const Icon = it.icon ?? House
                 const active = isActive(it)
                 return (
                   <Link key={it.href} href={it.href} aria-current={active ? 'page' : undefined} className={cn('relative flex min-w-0 flex-1 flex-col items-center gap-1 rounded-md px-1 py-1.5 text-[11px] font-medium text-muted-foreground', active && 'text-primary')}>

@@ -10,7 +10,7 @@ import { cn } from '@/lib/utils'
 import { Alert, Avatar, Badge, Button, Card, EmptyState, Field, Modal, PageHeader, Skeleton, Tabs, useToast } from '../kit'
 import { Input, NativeSelect } from '../ui/input'
 import { CrudTable } from './crud'
-import { ReqStatus, rupiah, Toolbar } from './ui'
+import { ReqStatus, rupiah, Toolbar, useUrlState } from './ui'
 import { useMeta } from './use-meta'
 
 type R = Record<string, unknown> & { id: number }
@@ -21,8 +21,8 @@ const active = (v: unknown) => (v ? <Badge tone="success">Aktif</Badge> : <Badge
 /* Data master                                                         */
 /* ------------------------------------------------------------------ */
 export function MasterPage() {
-  const [tab, setTab] = useState<'kantor' | 'lookup' | 'libur' | 'pengumuman'>('kantor')
-  const [cat, setCat] = useState(LOOKUP_CATEGORIES[0].key)
+  const [tab, setTab] = useUrlState<'kantor' | 'lookup' | 'libur' | 'pengumuman'>('tab', 'kantor')
+  const [cat, setCat] = useUrlState<string>('cat', LOOKUP_CATEGORIES[0].key)
   const [year, setYear] = useState(String(new Date().getFullYear()))
   const catDef = LOOKUP_CATEGORIES.find((c) => c.key === cat)
 
@@ -126,7 +126,7 @@ export function MasterPage() {
 const KIND_LABEL: Record<string, string> = { atasan: 'Atasan langsung', atasan2: 'Atasan dari atasan', user: 'Pegawai tertentu', admin: 'HR / Admin' }
 
 export function SettingsPage() {
-  const [tab, setTab] = useState<'approval' | 'cuti' | 'payroll' | 'komponen'>('approval')
+  const [tab, setTab] = useUrlState<'approval' | 'cuti' | 'payroll' | 'komponen'>('tab', 'approval')
   return (
     <div className="grid grid-cols-1 gap-6">
       <PageHeader title="Pengaturan HR" description="Alur persetujuan berjenjang, kebijakan saldo cuti, parameter BPJS/PPh21, dan komponen gaji." />
@@ -293,7 +293,7 @@ const STAGES = [
   { value: 'tawaran', label: 'Tawaran' }, { value: 'diterima', label: 'Diterima' }, { value: 'ditolak', label: 'Ditolak' },
 ]
 export function RecruitmentPage() {
-  const [stage, setStage] = useState('')
+  const [stage, setStage] = useUrlState<string>('stage', '')
   const [hire, setHire] = useState<{ row: R; reload: () => void } | null>(null)
   const [ptk, setPtk] = useState<R[] | null>(null)
   useEffect(() => { api<R[]>('/api/hris/requests?scope=all&type=ptk').then(setPtk).catch(() => setPtk([])) }, [])

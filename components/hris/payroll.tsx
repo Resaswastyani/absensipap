@@ -9,7 +9,7 @@ import { cn } from '@/lib/utils'
 import { Alert, Avatar, Button, Card, ConfirmDialog, EmptyState, Field, Modal, PageHeader, Skeleton, StatCard, Tabs, useToast } from '../kit'
 import { Input, NativeSelect } from '../ui/input'
 import { CrudTable } from './crud'
-import { periodLabel, ReqStatus, rupiah, thisMonth } from './ui'
+import { periodLabel, ReqStatus, rupiah, thisMonth, useUrlState } from './ui'
 
 type Totals = { pegawai: number; gross: number; potongan: number; bpjs_pegawai: number; bpjs_perusahaan: number; pph21: number; thp: number }
 type Run = { id: number; period: string; kind: 'gaji' | 'thr' | 'bonus'; status: string; pay_date: string | null; totals: Totals | null; created_at: string; updated_at: string; created_by_name: string | null }
@@ -24,13 +24,17 @@ const KIND = { gaji: 'Gaji bulanan', thr: 'THR', bonus: 'Bonus' } as const
 /* ------------------------------------------------------------------ */
 export function PayrollPage() {
   const toast = useToast()
-  const [tab, setTab] = useState<'proses' | 'tambahan'>('proses')
+  const [tab, setTab] = useUrlState<'proses' | 'tambahan'>('tab', 'proses')
+  const [jenis, setJenis] = useUrlState<string>('jenis', '')
+  const [kindFilter] = useUrlState<string>('kind', '')
   const [runs, setRuns] = useState<Run[] | null>(null)
   const [error, setError] = useState('')
   const [create, setCreate] = useState(false)
   const [form, setForm] = useState({ period: thisMonth(), kind: 'gaji' })
   const [busy, setBusy] = useState(false)
   const [adjPeriod, setAdjPeriod] = useState(thisMonth())
+  const shown = runs?.filter((r) => !kindFilter || r.kind === kindFilter) ?? null
+  useEffect(() => { if (kindFilter) setForm((f) => ({ ...f, kind: kindFilter })) }, [kindFilter])
 
   const load = useCallback(() => api<Run[]>('/api/hris/payroll').then(setRuns).catch((e) => setError(errorMessage(e))), [])
   useEffect(() => { load() }, [load])
@@ -48,7 +52,7 @@ export function PayrollPage() {
 
   return (
     <div className="grid grid-cols-1 gap-6">
-      <PageHeader title="Payroll" description="Hitung gaji bulanan dan THR: komponen tetap, lembur disetujui, pendapatan/potongan tambahan, cicilan pinjaman, BPJS, dan PPh21."
+      <PageHeader title={kindFilter === 'thr' ? 'Proses THR' : kindFilter === 'bonus' ? 'Payroll bonus' : 'Payroll'} description="Hitung gaji bulanan dan THR: komponen tetap, lembur disetujui, pendapatan/potongan tambahan, cicilan pinjaman, BPJS, dan PPh21."
         actions={<Button icon={<Calculator />} onClick={() => setCreate(true)}>Proses payroll</Button>} />
       {error && <Alert tone="danger">{error}</Alert>}
       {last?.totals && (
@@ -63,11 +67,11 @@ export function PayrollPage() {
 
       {tab === 'proses' && (
         <Card flush>
-          {!runs ? <div className="p-5"><Skeleton rows={5} /></div> : runs.length === 0 ? <EmptyState icon={<Calculator />} title="Belum ada payroll" description="Lengkapi gaji pokok pegawai di menu Pegawai → Payroll, lalu klik Proses payroll." /> : (
+          {!shown ? <div className="p-5"><Skeleton rows={5} /></div> : shown.length === 0 ? <EmptyState icon={<Calculator />} title="Belum ada payroll" description="Lengkapi gaji pokok pegawai di menu Pegawai → Payroll, lalu klik Proses payroll." /> : (
             <table className="rtable">
               <thead><tr><th>Periode</th><th>Pegawai</th><th>Total THP</th><th data-wide>Diperbarui</th><th>Status</th><th className="w-0" /></tr></thead>
               <tbody>
-                {runs.map((r) => (
+                {shown.map((r) => (
                   <tr key={r.id} className="cursor-pointer" onClick={() => { window.location.href = `/hris/payroll/${r.id}` }}>
                     <td data-primary><span className="font-medium">{periodLabel(r.period)}</span><span className="sub">{KIND[r.kind]}</span></td>
                     <td data-label="Pegawai">{r.totals?.pegawai ?? 0}</td>
@@ -85,13 +89,14 @@ export function PayrollPage() {
 
       {tab === 'tambahan' && (
         <div className="grid grid-cols-1 gap-3">
-          <div className="flex items-center gap-2"><span className="text-sm text-muted-foreground">Periode</span><Input type="month" className="w-44" value={adjPeriod} onChange={(e) => setAdjPeriod(e.target.value)} aria-label="Periode" /></div>
-          <CrudTable<Record<string, unknown> & { id: number }> entity="adjustments" filters={{ period: adjPeriod }} fixed={{ period: adjPeriod }}
-            title={`Tambahan ${periodLabel(adjPeriod)}`} description="Insentif, bonus kecil, denda, atau potongan sekali bayar. Ikut terhitung saat payroll periode ini diproses."
+          <div className="flex items-center gap-2"><span className="text-sm text-muted-foreground">Periode</span><Input type="month" className="w-44" value={adjPeriod} onChange={(e) => setAdjPeriod(e.target.value)} aria-label="Periode" />
+            <NativeSelect aria-label="Jenis" className="w-44" value={jenis} onChange={(e) => setJenis(e.target.value)}><option value="">Pendapatan & potongan</option><option value="pendapatan">Pendapatan</option><option value="potongan">Potongan</option></NativeSelect></div>
+          <CrudTable<Record<string, unknown> & { id: number }> entity="adjustments" filters={{ period: adjPeriod, kind: jenis }} fixed={{ period: adjPeriod }}
+            title={`${jenis === 'potongan' ? 'Potongan tambahan' : jenis === 'pendapatan' ? 'Pendapatan tambahan' : 'Tambahan'} ${periodLabel(adjPeriod)}`} description="Insentif, bonus kecil, denda, atau potongan sekali bayar. Ikut terhitung saat payroll periode ini diproses."
             addLabel="Tambah" searchKeys={['user_name', 'name']}
             fields={[
               { name: 'user_id', label: 'Pegawai', type: 'select', source: 'employees', required: true, wide: true },
-              { name: 'kind', label: 'Jenis', type: 'select', required: true, options: [{ value: 'pendapatan', label: 'Pendapatan' }, { value: 'potongan', label: 'Potongan' }], defaultValue: 'pendapatan' },
+              { name: 'kind', label: 'Jenis', type: 'select', required: true, options: [{ value: 'pendapatan', label: 'Pendapatan' }, { value: 'potongan', label: 'Potongan' }], defaultValue: jenis || 'pendapatan' },
               { name: 'name', label: 'Keterangan', required: true }, { name: 'amount', label: 'Nominal', type: 'money', required: true },
               { name: 'taxable', label: 'Kena pajak', type: 'switch', defaultValue: true },
             ]}

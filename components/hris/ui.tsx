@@ -1,6 +1,7 @@
 'use client'
 
-import type { ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
+import { useSearchParams } from 'next/navigation'
 import {
   ArrowUpDown, Briefcase, CalendarRange, ClockAlert, DoorOpen, HandCoins, LogOut, Package, Palmtree, Plane, Receipt,
   Repeat, Stethoscope, Timer, TriangleAlert, UserPen, UserPlus, FileText, ClipboardClock, Lock, LockOpen, UsersRound } from 'lucide-react'
@@ -99,4 +100,13 @@ export function DL({ items, cols = 2 }: { items: [string, ReactNode][]; cols?: 1
 /** Toolbar filter di atas tabel. */
 export function Toolbar({ children, className }: { children: ReactNode; className?: string }) {
   return <div className={cn('grid gap-3 border-b p-4 sm:flex sm:flex-wrap sm:items-center', className)}>{children}</div>
+}
+
+/** State yang bisa diisi dari URL (?name=...), agar submenu bisa membuka tab/filter tertentu. */
+export function useUrlState<T extends string>(name: string, initial: T): [T, (v: T) => void] {
+  const sp = useSearchParams()
+  const fromUrl = sp.get(name) as T | null
+  const [v, setV] = useState<T>(fromUrl ?? initial)
+  useEffect(() => { setV(fromUrl ?? initial) }, [fromUrl, initial])
+  return [v, setV]
 }

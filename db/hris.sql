@@ -452,3 +452,73 @@ CREATE TABLE IF NOT EXISTS store_visits (
   CONSTRAINT fk_visit_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
   CONSTRAINT fk_visit_store FOREIGN KEY (store_id) REFERENCES stores(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ---------------------------------------------------------------------------
+-- Pembelajaran, saldo klaim, dispensasi jam kerja, WFO, mesin absensi
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS trainings (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  user_id INT UNSIGNED NOT NULL,
+  title VARCHAR(200) NOT NULL,
+  provider VARCHAR(150) NULL,
+  category VARCHAR(80) NULL,
+  start_date DATE NOT NULL,
+  end_date DATE NULL,
+  hours DECIMAL(6,1) NULL,
+  status ENUM('rencana','berjalan','selesai','batal') NOT NULL DEFAULT 'rencana',
+  score DECIMAL(5,1) NULL,
+  certificate_no VARCHAR(80) NULL,
+  cost DECIMAL(15,2) NULL,
+  note VARCHAR(255) NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_training_date (start_date),
+  CONSTRAINT fk_training_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS claim_quotas (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  year SMALLINT UNSIGNED NOT NULL,
+  category VARCHAR(150) NOT NULL,
+  level_id INT UNSIGNED NULL,
+  amount DECIMAL(15,2) NOT NULL,
+  note VARCHAR(160) NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_quota (year, category)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS work_dispensations (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  name VARCHAR(150) NOT NULL,
+  date_from DATE NOT NULL,
+  date_to DATE NOT NULL,
+  extra_minutes SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+  user_id INT UNSIGNED NULL,
+  department_id INT UNSIGNED NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_disp (date_from, date_to),
+  CONSTRAINT fk_disp_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS wfo_schedules (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  user_id INT UNSIGNED NOT NULL,
+  date_from DATE NOT NULL,
+  date_to DATE NOT NULL,
+  location_id INT UNSIGNED NULL,
+  note VARCHAR(255) NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_wfo (date_from, date_to),
+  CONSTRAINT fk_wfo_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS attendance_devices (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  serial VARCHAR(40) NOT NULL UNIQUE,
+  name VARCHAR(120) NULL,
+  location VARCHAR(160) NULL,
+  last_ip VARCHAR(64) NULL,
+  last_seen DATETIME NULL,
+  last_path VARCHAR(100) NULL,
+  hits INT UNSIGNED NOT NULL DEFAULT 0,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

@@ -120,7 +120,7 @@ export const MASTER: Record<string, MasterEntity> = {
     }),
     list: 'SELECT a.id, a.user_id, u.name AS user_name, u.nik, a.period, a.kind, a.name, a.amount, a.taxable FROM payroll_adjustments a JOIN users u ON u.id = a.user_id',
     order: 'u.name, a.id',
-    filters: { period: 'a.period' },
+    filters: { period: 'a.period', kind: 'a.kind' },
   },
   bonuses: {
     table: 'payroll_bonuses', label: 'Bonus', menu: 'payroll',
@@ -188,5 +188,66 @@ export const MASTER: Record<string, MasterEntity> = {
              FROM store_visits v JOIN users u ON u.id = v.user_id JOIN stores s ON s.id = v.store_id`,
     order: 'v.date DESC, v.time_in DESC',
     filters: { month: "DATE_FORMAT(v.date, '%Y-%m')", store: 'v.store_id' },
+  },
+  trainings: {
+    table: 'trainings', label: 'Pembelajaran', menu: 'pembelajaran',
+    schema: z.object({
+      user_id: z.coerce.number().int().positive('Pilih pegawai.'), title: str(200).min(1, 'Judul wajib diisi.'), provider: optStr(150), category: optStr(80),
+      start_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Tanggal tidak valid.'), end_date: optDate, hours: z.coerce.number().min(0).max(10000).optional().nullable().catch(null),
+      status: z.enum(['rencana', 'berjalan', 'selesai', 'batal']).default('rencana'),
+      score: z.coerce.number().min(0).max(100).optional().nullable().catch(null), certificate_no: optStr(80),
+      cost: z.coerce.number().min(0).max(1e12).optional().nullable().catch(null), note: optStr(255),
+    }),
+    list: `SELECT t.id, t.user_id, u.name AS user_name, u.nik, d.name AS department, t.title, t.provider, t.category, t.start_date, t.end_date, t.hours,
+             t.status, t.score, t.certificate_no, t.cost, t.note FROM trainings t JOIN users u ON u.id = t.user_id LEFT JOIN departments d ON d.id = u.department_id`,
+    order: 't.start_date DESC, u.name',
+    filters: { year: 'YEAR(t.start_date)', status: 't.status', user: 't.user_id' },
+  },
+  claim_quotas: {
+    table: 'claim_quotas', label: 'Saldo klaim', menu: 'pengaturan', readMenus: ['transaksi'],
+    schema: z.object({
+      year: num(2000, 2100), category: str(150).min(1, 'Pilih kategori.'), level_id: optId,
+      amount: z.coerce.number().min(0).max(1e12), note: optStr(160),
+    }),
+    list: 'SELECT q.id, q.year, q.category, q.level_id, l.name AS level_name, q.amount, q.note FROM claim_quotas q LEFT JOIN hr_lookups l ON l.id = q.level_id',
+    order: 'q.category, l.name',
+    filters: { year: 'q.year' },
+  },
+  dispensations: {
+    table: 'work_dispensations', label: 'Dispensasi jam kerja', menu: 'master',
+    schema: z.object({
+      name: str(150).min(1, 'Keterangan wajib diisi.'), date_from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Tanggal tidak valid.'), date_to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Tanggal tidak valid.'),
+      extra_minutes: num(0, 600), user_id: optId, department_id: optId,
+    }).refine((v) => v.date_to >= v.date_from, { message: 'Tanggal selesai harus setelah tanggal mulai.' }),
+    list: `SELECT w.id, w.name, w.date_from, w.date_to, w.extra_minutes, w.user_id, u.name AS user_name, w.department_id, d.name AS department_name
+             FROM work_dispensations w LEFT JOIN users u ON u.id = w.user_id LEFT JOIN departments d ON d.id = w.department_id`,
+    order: 'w.date_from DESC',
+  },
+  wfo: {
+    table: 'wfo_schedules', label: 'Jadwal WFO', menu: 'master',
+    schema: z.object({ user_id: z.coerce.number().int().positive('Pilih pegawai.'), date_from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Tanggal tidak valid.'), date_to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Tanggal tidak valid.'), location_id: optId, note: optStr(255) })
+      .refine((v) => v.date_to >= v.date_from, { message: 'Tanggal selesai harus setelah tanggal mulai.' }),
+    list: `SELECT w.id, w.user_id, u.name AS user_name, u.nik, w.date_from, w.date_to, w.location_id, l.name AS location_name, w.note
+             FROM wfo_schedules w JOIN users u ON u.id = w.user_id LEFT JOIN office_locations l ON l.id = w.location_id`,
+    order: 'w.date_from DESC, u.name',
+  },
+  shifts: {
+    table: 'shifts', label: 'Jam kerja', menu: 'master',
+    schema: z.object({
+      name: str(60).min(1, 'Nama wajib diisi.'), start_time: z.string().regex(/^\d{2}:\d{2}(:\d{2})?$/, 'Jam tidak valid.'), end_time: z.string().regex(/^\d{2}:\d{2}(:\d{2})?$/, 'Jam tidak valid.'), late_tolerance_minutes: num(0, 240).default(0),
+      break_start: z.string().regex(/^\d{2}:\d{2}(:\d{2})?$/).optional().nullable().or(z.literal('')).transform((v) => v || null),
+      break_end: z.string().regex(/^\d{2}:\d{2}(:\d{2})?$/).optional().nullable().or(z.literal('')).transform((v) => v || null),
+      is_off: flag.default(0), work_days: z.string().regex(/^[1-7](,[1-7])*$/, 'Hari kerja tidak valid.').default('1,2,3,4,5'),
+    }),
+    list: `SELECT s.id, s.name, TIME_FORMAT(s.start_time, '%H:%i') AS start_time, TIME_FORMAT(s.end_time, '%H:%i') AS end_time, s.late_tolerance_minutes,
+             TIME_FORMAT(s.break_start, '%H:%i') AS break_start, TIME_FORMAT(s.break_end, '%H:%i') AS break_end, s.is_off, s.work_days, s.is_default,
+             (SELECT COUNT(*) FROM users u WHERE u.shift_id = s.id AND u.is_active = 1) AS members FROM shifts s`,
+    order: 's.is_default DESC, s.start_time',
+  },
+  devices: {
+    table: 'attendance_devices', label: 'Mesin absensi', menu: 'fingerspot',
+    schema: z.object({ serial: str(40).min(1, 'Nomor seri wajib diisi.').regex(/^[A-Za-z0-9]+$/, 'Nomor seri hanya huruf/angka.'), name: optStr(120), location: optStr(160) }),
+    list: 'SELECT id, serial, name, location, last_ip, last_seen, last_path, hits FROM attendance_devices',
+    order: 'last_seen DESC, serial',
   },
 }

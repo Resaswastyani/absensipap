@@ -8,7 +8,7 @@ import { dateTime, shortDate } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { Alert, Avatar, Button, Card, EmptyState, Field, Modal, PageHeader, Skeleton, Tabs, useToast } from '../kit'
 import { Input, NativeSelect, Textarea } from '../ui/input'
-import { DL, ReqStatus, rupiah, thisMonth, Toolbar, TypeIcon, typeLabel } from './ui'
+import { DL, ReqStatus, rupiah, thisMonth, Toolbar, TypeIcon, typeLabel, useUrlState } from './ui'
 import { optionsFor, useMeta } from './use-meta'
 
 export type ReqRow = {
@@ -346,9 +346,9 @@ function RequestTable({ rows, onOpen, showUser }: { rows: ReqRow[]; onOpen: (id:
 export function RequestsPage({ scope, me, isAdmin }: { scope: 'mine' | 'inbox' | 'all'; me: number; isAdmin: boolean }) {
   const [rows, setRows] = useState<ReqRow[] | null>(null)
   const [error, setError] = useState('')
-  const [status, setStatus] = useState('')
-  const [type, setType] = useState('')
-  const [month, setMonth] = useState(scope === 'all' ? thisMonth() : '')
+  const [status, setStatus] = useUrlState<string>('status', '')
+  const [type, setType] = useUrlState<string>('type', '')
+  const [month, setMonth] = useUrlState<string>('month', scope === 'all' ? thisMonth() : '')
   const [q, setQ] = useState('')
   const [open, setOpen] = useState<number | null>(null)
   const [creating, setCreating] = useState(false)

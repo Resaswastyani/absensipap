@@ -10,7 +10,9 @@ export const HR_MENUS = [
   { key: 'kantin', label: 'Kantin', group: 'Operasional' },
   { key: 'uang_jalan', label: 'Uang jalan', group: 'Operasional' },
   { key: 'kunjungan', label: 'Kunjungan & toko', group: 'Operasional' },
+  { key: 'pembelajaran', label: 'Pembelajaran', group: 'Operasional' },
   { key: 'laporan', label: 'Laporan', group: 'Organisasi' },
+  { key: 'fingerspot', label: 'Mesin absensi', group: 'Organisasi' },
   { key: 'master', label: 'Data master', group: 'Organisasi' },
   { key: 'pengaturan', label: 'Pengaturan HR', group: 'Organisasi' },
 ] as const
