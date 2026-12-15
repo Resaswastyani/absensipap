@@ -1,7 +1,7 @@
 import { ReportsPage } from '@/components/hris/reports'
-import { requireHrisAdmin } from '@/lib/server/auth'
+import { requireHrisMenu } from '@/lib/server/auth'
 
 export default async function Page() {
-  await requireHrisAdmin()
+  await requireHrisMenu('laporan')
   return <ReportsPage />
 }

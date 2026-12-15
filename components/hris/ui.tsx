@@ -3,8 +3,7 @@
 import type { ReactNode } from 'react'
 import {
   ArrowUpDown, Briefcase, CalendarRange, ClockAlert, DoorOpen, HandCoins, LogOut, Package, Palmtree, Plane, Receipt,
-  Repeat, Stethoscope, Timer, TriangleAlert, UserPen, UserPlus, FileText,
-} from 'lucide-react'
+  Repeat, Stethoscope, Timer, TriangleAlert, UserPen, UserPlus, FileText, ClipboardClock, Lock, LockOpen, UsersRound } from 'lucide-react'
 import { REQUEST_TYPE_MAP } from '@/lib/hris/types'
 import { cn } from '@/lib/utils'
 import { Badge, type Tone } from '../kit'
@@ -13,6 +12,7 @@ const ICONS: Record<string, typeof FileText> = {
   'clock-alert': ClockAlert, 'door-open': DoorOpen, timer: Timer, repeat: Repeat, 'calendar-range': CalendarRange, palmtree: Palmtree,
   stethoscope: Stethoscope, receipt: Receipt, plane: Plane, briefcase: Briefcase, 'hand-coins': HandCoins, 'user-pen': UserPen,
   'log-out': LogOut, 'arrow-up-down': ArrowUpDown, 'triangle-alert': TriangleAlert, 'user-plus': UserPlus, package: Package,
+  'clipboard-clock': ClipboardClock, 'users-round': UsersRound, lock: Lock, 'lock-open': LockOpen,
 }
 
 const GROUP_TONE: Record<string, string> = {

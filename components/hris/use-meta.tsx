@@ -12,9 +12,10 @@ export type Meta = {
   employees: (Opt & { nik: string; position: string | null; department: string | null })[]
   assets: (Opt & { holder_id: number | null })[]
   locations: Opt[]
+  menus: string[]
 }
 
-const EMPTY: Meta = { lookups: {}, branches: [], departments: [], shifts: [], employees: [], assets: [], locations: [] }
+const EMPTY: Meta = { lookups: {}, branches: [], departments: [], shifts: [], employees: [], assets: [], locations: [], menus: [] }
 const Ctx = createContext<{ meta: Meta; ready: boolean; reload: () => void }>({ meta: EMPTY, ready: false, reload: () => {} })
 
 export function MetaProvider({ children }: { children: ReactNode }) {

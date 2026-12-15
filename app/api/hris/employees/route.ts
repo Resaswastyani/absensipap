@@ -2,7 +2,7 @@ import { ok, route } from '@/lib/server/api'
 import { query } from '@/lib/server/db'
 
 /** Direktori pegawai lengkap untuk HR. */
-export const GET = route(['admin'], async ({ req }) => {
+export const GET = route({ menu: 'pegawai' }, async ({ req }) => {
   const sp = req.nextUrl.searchParams
   const where: string[] = []
   const vals: (string | number)[] = []

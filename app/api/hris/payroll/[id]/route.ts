@@ -6,7 +6,7 @@ import { setRunStatus } from '@/lib/server/hris/payroll'
 
 type P = { id: string }
 
-export const GET = route<P>(['admin'], async ({ params }) => {
+export const GET = route<P>({ menu: 'payroll' }, async ({ params }) => {
   const id = parseId(params.id)
   const run = await queryOne<{ totals: unknown }>('SELECT * FROM payroll_runs WHERE id = ?', [id])
   if (!run) throw new ApiError(404, 'Payroll tidak ditemukan.')
@@ -25,7 +25,7 @@ const schema = z.object({
   pay_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().nullable(),
 })
 
-export const PATCH = route<P>(['admin'], async ({ req, user, ip, params }) => {
+export const PATCH = route<P>({ menu: 'payroll' }, async ({ req, user, ip, params }) => {
   const id = parseId(params.id)
   const b = await parseBody(req, schema)
   if (b.pay_date !== undefined) await execute('UPDATE payroll_runs SET pay_date = ? WHERE id = ?', [b.pay_date, id])
@@ -34,7 +34,7 @@ export const PATCH = route<P>(['admin'], async ({ req, user, ip, params }) => {
   return ok({ id })
 })
 
-export const DELETE = route<P>(['admin'], async ({ user, ip, params }) => {
+export const DELETE = route<P>({ menu: 'payroll' }, async ({ user, ip, params }) => {
   const id = parseId(params.id)
   const r = await execute("DELETE FROM payroll_runs WHERE id = ? AND status = 'draft'", [id])
   if (!r.affectedRows) throw new ApiError(409, 'Hanya payroll draft yang dapat dihapus.')

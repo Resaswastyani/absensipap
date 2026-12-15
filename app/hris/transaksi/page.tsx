@@ -1,7 +1,7 @@
 import { RequestsPage } from '@/components/hris/requests'
-import { requireHrisAdmin } from '@/lib/server/auth'
+import { requireHrisMenu } from '@/lib/server/auth'
 
 export default async function Page() {
-  const u = await requireHrisAdmin()
+  const u = await requireHrisMenu('transaksi')
   return <RequestsPage scope="all" me={u.id} isAdmin />
 }

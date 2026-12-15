@@ -13,7 +13,7 @@ import { optionsFor, useMeta } from './use-meta'
 export type CrudField = {
   name: string
   label: string
-  type?: 'text' | 'number' | 'date' | 'textarea' | 'select' | 'switch' | 'money' | 'month'
+  type?: 'text' | 'number' | 'date' | 'time' | 'textarea' | 'select' | 'switch' | 'money' | 'month'
   source?: string // untuk select: 'branches', 'employees', 'lookup:jabatan', ...
   options?: { value: string; label: string }[]
   required?: boolean

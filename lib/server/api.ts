@@ -1,7 +1,8 @@
 import 'server-only'
 import { NextResponse, type NextRequest } from 'next/server'
 import { z, type ZodType } from 'zod'
-import { canAttend, getCurrentUser, type CurrentUser } from './auth'
+import { canAttend, canMenu, getCurrentUser, type CurrentUser } from './auth'
+import type { HrMenu } from '../hris/menus'
 import { execute } from './db'
 import type { Role } from '../session-token'
 
@@ -58,7 +59,8 @@ type Handler<P> = (ctx: Ctx<P>) => Promise<Response>
 
 /** Bungkus route handler: cek origin, sesi, peran, dan tangani error secara seragam. */
 // 'attendee' = karyawan, atau admin yang juga ditandai sebagai karyawan (bisa absen).
-export function route<P = Record<string, string>>(roles: Role[] | 'any' | 'attendee', handler: Handler<P>) {
+// { menu } = admin atau pegawai yang role HRIS-nya memuat menu tersebut.
+export function route<P = Record<string, string>>(roles: Role[] | 'any' | 'attendee' | { menu: HrMenu }, handler: Handler<P>) {
   return async (req: NextRequest, context: { params: Promise<P> }) => {
     try {
       assertSameOrigin(req)
@@ -66,6 +68,8 @@ export function route<P = Record<string, string>>(roles: Role[] | 'any' | 'atten
       if (!user) return fail(401, 'Sesi berakhir. Silakan login kembali.')
       if (roles === 'attendee') {
         if (!canAttend(user)) return fail(403, 'Akun Anda tidak terdaftar untuk absensi.')
+      } else if (typeof roles === 'object' && !Array.isArray(roles)) {
+        if (!canMenu(user, roles.menu)) return fail(403, 'Anda tidak memiliki akses.')
       } else if (roles !== 'any' && !roles.includes(user.role)) return fail(403, 'Anda tidak memiliki akses.')
       const params = (await context?.params) ?? ({} as P)
       return await handler({ req, user, params, ip: clientIp(req) })

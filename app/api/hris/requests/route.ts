@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { ApiError, audit, ok, parseBody, route } from '@/lib/server/api'
 import { query } from '@/lib/server/db'
 import { createRequest } from '@/lib/server/hris/requests'
+import { canMenu } from '@/lib/server/auth'
 
 const LIST_COLUMNS = `r.id, r.request_no, r.type, r.user_id, u.name AS user_name, u.nik, d.name AS department, r.status,
   r.current_step, r.total_steps, r.start_date, r.end_date, r.amount, r.summary, r.created_at, r.decided_at,
@@ -19,7 +20,7 @@ export const GET = route('any', async ({ req, user }) => {
       AND s.step = r.current_step AND (s.approver_id = ?${user.role === 'admin' ? ' OR s.approver_id IS NULL' : ''}))`)
     vals.push(user.id, user.id)
   } else if (scope === 'all') {
-    if (user.role !== 'admin') throw new ApiError(403, 'Anda tidak memiliki akses.')
+    if (!canMenu(user, 'transaksi')) throw new ApiError(403, 'Anda tidak memiliki akses.')
   } else throw new ApiError(400, 'Parameter tidak valid.')
 
   const type = sp.get('type'); if (type) { where.push('r.type = ?'); vals.push(type) }

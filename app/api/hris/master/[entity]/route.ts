@@ -1,17 +1,19 @@
 import { ApiError, audit, ok, parseBody, route } from '@/lib/server/api'
 import { execute, query } from '@/lib/server/db'
+import { canMenu, type CurrentUser } from '@/lib/server/auth'
 import { MASTER } from '@/lib/server/hris/master'
 
 type P = { entity: string }
 
-function entityOf(name: string) {
+function entityOf(name: string, user: CurrentUser, read = false) {
   const e = MASTER[name]
   if (!e) throw new ApiError(404, 'Data tidak ditemukan.')
+  if (!canMenu(user, e.menu) && !(read && e.readMenus?.some((m) => canMenu(user, m)))) throw new ApiError(403, 'Anda tidak memiliki akses.')
   return e
 }
 
-export const GET = route<P>(['admin'], async ({ req, params }) => {
-  const e = entityOf(params.entity)
+export const GET = route<P>('any', async ({ req, user, params }) => {
+  const e = entityOf(params.entity, user, true)
   const where: string[] = []
   const vals: (string | number)[] = []
   for (const [param, col] of Object.entries(e.filters ?? {})) {
@@ -22,8 +24,8 @@ export const GET = route<P>(['admin'], async ({ req, params }) => {
   return ok(rows)
 })
 
-export const POST = route<P>(['admin'], async ({ req, user, ip, params }) => {
-  const e = entityOf(params.entity)
+export const POST = route<P>('any', async ({ req, user, ip, params }) => {
+  const e = entityOf(params.entity, user)
   const data = await parseBody(req, e.schema)
   if (e.ownerColumn) data[e.ownerColumn] = user.id
   const cols = Object.keys(data)

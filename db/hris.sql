@@ -351,6 +351,104 @@ INSERT IGNORE INTO payroll_settings (id, data) VALUES (1, JSON_OBJECT(
 
 INSERT IGNORE INTO leave_policies (id, years_from, years_to, quota, note) VALUES (1, 1, 99, 12, 'Cuti tahunan standar');
 
-INSERT IGNORE INTO hr_approval_rules (id, request_type, step, approver_kind, note) VALUES
-  (1, '*', 1, 'atasan', 'Default: atasan langsung'),
-  (2, '*', 2, 'admin', 'Default: HR / admin');
+-- Aturan bawaan hanya untuk database baru (jangan timpa aturan yang sudah diatur)
+INSERT INTO hr_approval_rules (request_type, step, approver_kind, note)
+  SELECT '*', 1, 'atasan', 'Default: atasan langsung' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM hr_approval_rules);
+
+-- ---------------------------------------------------------------------------
+-- Role & hak akses menu HRIS
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS hr_roles (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  name VARCHAR(80) NOT NULL UNIQUE,
+  description VARCHAR(255) NULL,
+  menus TEXT NOT NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS hr_role_id INT UNSIGNED NULL;
+INSERT IGNORE INTO hr_roles (name, description, menus) VALUES
+  ('Kepala Produksi', 'Seperti Altius: laporan dan kunjungan', '["laporan","kunjungan"]'),
+  ('HR Rekrutmen', 'Seperti Altius: rekrutmen, transaksi, laporan, master data, pengaturan', '["rekrutmen","transaksi","laporan","master","pengaturan","kunjungan"]');
+
+-- ---------------------------------------------------------------------------
+-- Bonus per pegawai (diproses sebagai payroll jenis bonus)
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS payroll_bonuses (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  user_id INT UNSIGNED NOT NULL,
+  period CHAR(7) NOT NULL,
+  amount DECIMAL(15,2) NOT NULL,
+  note VARCHAR(160) NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_bonus (user_id, period),
+  CONSTRAINT fk_bonus_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ---------------------------------------------------------------------------
+-- Operasional: kantin, uang jalan, kunjungan & toko
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS canteens (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  name VARCHAR(120) NOT NULL UNIQUE,
+  location VARCHAR(160) NULL,
+  price DECIMAL(15,2) NOT NULL DEFAULT 0,
+  is_active TINYINT(1) NOT NULL DEFAULT 1,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS canteen_meals (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  user_id INT UNSIGNED NOT NULL,
+  canteen_id INT UNSIGNED NULL,
+  date DATE NOT NULL,
+  qty SMALLINT UNSIGNED NOT NULL DEFAULT 1,
+  amount DECIMAL(15,2) NOT NULL DEFAULT 0,
+  note VARCHAR(160) NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_meal_date (date),
+  CONSTRAINT fk_meal_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+  CONSTRAINT fk_meal_canteen FOREIGN KEY (canteen_id) REFERENCES canteens(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS travel_allowances (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  user_id INT UNSIGNED NOT NULL,
+  date DATE NOT NULL,
+  route VARCHAR(200) NOT NULL,
+  vehicle VARCHAR(80) NULL,
+  distance_km DECIMAL(10,1) NULL,
+  amount DECIMAL(15,2) NOT NULL,
+  status ENUM('belum_dibayar','dibayar') NOT NULL DEFAULT 'belum_dibayar',
+  note VARCHAR(255) NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_travel_date (date),
+  CONSTRAINT fk_travel_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS stores (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  code VARCHAR(40) NOT NULL UNIQUE,
+  name VARCHAR(150) NOT NULL,
+  address VARCHAR(255) NULL,
+  owner VARCHAR(120) NULL,
+  phone VARCHAR(40) NULL,
+  sales_id INT UNSIGNED NULL,
+  is_active TINYINT(1) NOT NULL DEFAULT 1,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT fk_store_sales FOREIGN KEY (sales_id) REFERENCES users(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS store_visits (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  user_id INT UNSIGNED NOT NULL,
+  store_id INT UNSIGNED NOT NULL,
+  date DATE NOT NULL,
+  time_in TIME NULL,
+  time_out TIME NULL,
+  result ENUM('kunjungan','order','penagihan','tutup','lainnya') NOT NULL DEFAULT 'kunjungan',
+  note VARCHAR(255) NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_visit_date (date),
+  CONSTRAINT fk_visit_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+  CONSTRAINT fk_visit_store FOREIGN KEY (store_id) REFERENCES stores(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

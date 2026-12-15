@@ -3,11 +3,12 @@ import { ApiError, audit, ok, parseBody, route } from '@/lib/server/api'
 import { execute, query } from '@/lib/server/db'
 import { getBalance } from '@/lib/server/hris/leave'
 import { nowJakarta } from '@/lib/server/time'
+import { canMenu } from '@/lib/server/auth'
 
 /** Monitoring saldo cuti (admin: semua pegawai; pegawai: milik sendiri). */
 export const GET = route('any', async ({ req, user }) => {
   const year = Number(req.nextUrl.searchParams.get('year')) || Number(nowJakarta().date.slice(0, 4))
-  if (user.role !== 'admin') return ok([{ user_id: user.id, name: user.name, ...(await getBalance(user.id, year)) }])
+  if (!canMenu(user, 'pegawai') || req.nextUrl.searchParams.get('mine')) return ok([{ user_id: user.id, name: user.name, ...(await getBalance(user.id, year)) }])
   const users = await query<{ id: number; name: string; nik: string; department: string | null; join_date: string | null }>(
     `SELECT u.id, u.name, u.nik, d.name AS department, p.join_date FROM users u LEFT JOIN departments d ON d.id = u.department_id
        LEFT JOIN employee_profiles p ON p.user_id = u.id WHERE u.is_active = 1 AND (u.role = 'employee' OR u.can_attend = 1) ORDER BY u.name`,
@@ -26,7 +27,7 @@ const adjustSchema = z.object({
   note: z.string().trim().max(160).optional().nullable(),
 })
 
-export const PUT = route(['admin'], async ({ req, user, ip }) => {
+export const PUT = route({ menu: 'pegawai' }, async ({ req, user, ip }) => {
   const b = await parseBody(req, adjustSchema)
   await getBalance(b.user_id, b.year)
   const r = await execute(

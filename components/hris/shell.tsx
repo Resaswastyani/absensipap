@@ -13,7 +13,7 @@ import { Tip } from '../ui/misc'
 import { HRIS_MOBILE, HRIS_NAV, type HrisNavItem } from './nav'
 import { MetaProvider } from './use-meta'
 
-export type HrisUser = { id: number; name: string; subtitle: string; role: 'admin' | 'employee' }
+export type HrisUser = { id: number; name: string; subtitle: string; role: 'admin' | 'employee'; menus: string[] }
 
 function useTheme() {
   const [theme, setTheme] = useState<'light' | 'dark'>('light')
@@ -43,7 +43,8 @@ export function HrisShell({ user, children }: { user: HrisUser; children: ReactN
   const inbox = useInboxCount(pathname)
   const [drawer, setDrawer] = useState(false)
   const isAdmin = user.role === 'admin'
-  const groups = HRIS_NAV.filter((g) => !g.adminOnly || isAdmin)
+  const allowed = (i: HrisNavItem) => isAdmin || (!i.adminOnly && (!i.menu || user.menus.includes(i.menu)))
+  const groups = HRIS_NAV.map((g) => ({ ...g, items: g.items.filter(allowed) })).filter((g) => g.items.length > 0)
   const isActive = (i: HrisNavItem) => (i.exact ? pathname === i.href : pathname === i.href || pathname.startsWith(`${i.href}/`))
   const current = groups.flatMap((g) => g.items).find(isActive)
   const backHref = isAdmin ? '/admin' : '/karyawan'

@@ -106,7 +106,7 @@ function csvCell(v: unknown) {
   return /[",\n;]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe
 }
 
-export const GET = route(['admin'], async ({ req }) => {
+export const GET = route({ menu: 'laporan' }, async ({ req }) => {
   const sp = req.nextUrl.searchParams
   const key = sp.get('type') ?? ''
   const rep = REPORTS[key]

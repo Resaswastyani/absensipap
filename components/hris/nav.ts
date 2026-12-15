@@ -1,10 +1,12 @@
 import {
-  BadgeCheck, BarChart3, Briefcase, Building2, CalendarDays, ClipboardList, FileText, HandCoins, House, Inbox, Package,
-  Palmtree, ReceiptText, Settings2, UserRound, UserSearch, Users, Wallet,
+  BadgeCheck, BarChart3, Briefcase, Building2, CalendarDays, Car, ClipboardList, FileText, Gift, HandCoins, House, Inbox, Package,
+  Palmtree, ReceiptText, Settings2, ShieldCheck, Store, UserRound, UserSearch, Users, UtensilsCrossed, Wallet,
 } from 'lucide-react'
+import type { HrMenu } from '@/lib/hris/menus'
 
-export type HrisNavItem = { href: string; label: string; icon: typeof House; exact?: boolean; badge?: 'inbox' }
-export type HrisNavGroup = { label: string; items: HrisNavItem[]; adminOnly?: boolean }
+/** menu: hak akses HR yang dibutuhkan; adminOnly: hanya administrator. Tanpa keduanya: semua pegawai. */
+export type HrisNavItem = { href: string; label: string; icon: typeof House; exact?: boolean; badge?: 'inbox'; menu?: HrMenu; adminOnly?: boolean }
+export type HrisNavGroup = { label: string; items: HrisNavItem[] }
 
 export const HRIS_NAV: HrisNavGroup[] = [
   {
@@ -19,28 +21,38 @@ export const HRIS_NAV: HrisNavGroup[] = [
     ],
   },
   {
-    label: 'Kepegawaian', adminOnly: true,
+    label: 'Kepegawaian',
     items: [
-      { href: '/hris/pegawai', label: 'Pegawai', icon: Users },
-      { href: '/hris/transaksi', label: 'Semua transaksi', icon: FileText },
-      { href: '/hris/jadwal', label: 'Jadwal & roster', icon: CalendarDays },
-      { href: '/hris/rekrutmen', label: 'Rekrutmen', icon: UserSearch },
-      { href: '/hris/aset', label: 'Aset', icon: Package },
+      { href: '/hris/pegawai', label: 'Pegawai', icon: Users, menu: 'pegawai' },
+      { href: '/hris/transaksi', label: 'Semua transaksi', icon: FileText, menu: 'transaksi' },
+      { href: '/hris/jadwal', label: 'Jadwal & roster', icon: CalendarDays, menu: 'jadwal' },
+      { href: '/hris/rekrutmen', label: 'Rekrutmen', icon: UserSearch, menu: 'rekrutmen' },
+      { href: '/hris/aset', label: 'Aset', icon: Package, menu: 'aset' },
     ],
   },
   {
-    label: 'Remunerasi', adminOnly: true,
+    label: 'Remunerasi',
     items: [
-      { href: '/hris/payroll', label: 'Payroll', icon: Wallet },
-      { href: '/hris/pinjaman', label: 'Pinjaman', icon: HandCoins },
+      { href: '/hris/payroll', label: 'Payroll', icon: Wallet, menu: 'payroll' },
+      { href: '/hris/bonus', label: 'Bonus', icon: Gift, menu: 'payroll' },
+      { href: '/hris/pinjaman', label: 'Pinjaman', icon: HandCoins, menu: 'pinjaman' },
     ],
   },
   {
-    label: 'Organisasi', adminOnly: true,
+    label: 'Operasional',
     items: [
-      { href: '/hris/laporan', label: 'Laporan', icon: BarChart3 },
-      { href: '/hris/master', label: 'Data master', icon: Building2 },
-      { href: '/hris/pengaturan', label: 'Pengaturan HR', icon: Settings2 },
+      { href: '/hris/kantin', label: 'Kantin', icon: UtensilsCrossed, menu: 'kantin' },
+      { href: '/hris/uang-jalan', label: 'Uang jalan', icon: Car, menu: 'uang_jalan' },
+      { href: '/hris/kunjungan', label: 'Kunjungan & toko', icon: Store, menu: 'kunjungan' },
+    ],
+  },
+  {
+    label: 'Organisasi',
+    items: [
+      { href: '/hris/laporan', label: 'Laporan', icon: BarChart3, menu: 'laporan' },
+      { href: '/hris/master', label: 'Data master', icon: Building2, menu: 'master' },
+      { href: '/hris/pengaturan', label: 'Pengaturan HR', icon: Settings2, menu: 'pengaturan' },
+      { href: '/hris/role', label: 'Role & hak akses', icon: ShieldCheck, adminOnly: true },
     ],
   },
 ]

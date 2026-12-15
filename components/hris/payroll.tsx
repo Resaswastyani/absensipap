@@ -109,10 +109,10 @@ export function PayrollPage() {
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="Periode" htmlFor="pr-p"><Input id="pr-p" type="month" value={form.period} onChange={(e) => setForm({ ...form, period: e.target.value })} /></Field>
           <Field label="Jenis" htmlFor="pr-k">
-            <NativeSelect id="pr-k" value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value })}><option value="gaji">Gaji bulanan</option><option value="thr">THR</option></NativeSelect>
+            <NativeSelect id="pr-k" value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value })}><option value="gaji">Gaji bulanan</option><option value="thr">THR</option><option value="bonus">Bonus</option></NativeSelect>
           </Field>
         </div>
-        <Alert tone="info">Pegawai yang dihitung: aktif, bisa absen, dan sudah memiliki gaji pokok. Lembur yang dihitung adalah yang disetujui dalam rentang cut-off.</Alert>
+        <Alert tone="info">Gaji bulanan: pegawai yang ditandai ikut payroll bulanan; lembur dihitung yang disetujui dalam rentang cut-off. THR: pegawai yang punya struktur gaji. Bonus: pegawai yang diisi di menu Bonus.</Alert>
       </Modal>
     </div>
   )
@@ -227,7 +227,7 @@ export function Payslip({ name, nik, department, period, kind, item }: { name: s
       <div className="flex items-start justify-between gap-4 border-b pb-4">
         <div className="flex items-center gap-3">
           <span className="brand-mark" style={{ width: 40, height: 40 }}><img src="/logo-mark.png" alt="" width={512} height={512} /></span>
-          <div><p className="font-semibold">PT Pandawa Amerta Packindo</p><p className="text-xs text-muted-foreground">Slip {kind === 'thr' ? 'THR' : 'gaji'} · {periodLabel(period)}</p></div>
+          <div><p className="font-semibold">PT Pandawa Amerta Packindo</p><p className="text-xs text-muted-foreground">Slip {kind === 'thr' ? 'THR' : kind === 'bonus' ? 'bonus' : 'gaji'} · {periodLabel(period)}</p></div>
         </div>
         <span className="rounded-md bg-muted px-2 py-1 text-[11px] font-medium text-muted-foreground">RAHASIA</span>
       </div>
@@ -271,7 +271,7 @@ export function MyPayslips({ name, nik, department }: { name: string; nik: strin
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {rows.map((r) => (
             <button key={r.id} onClick={() => setOpen(r)} className="group rounded-xl border bg-card p-5 text-left transition-colors hover:border-primary/40">
-              <div className="flex items-center justify-between"><span className="text-sm text-muted-foreground">{r.kind === 'thr' ? 'THR' : 'Gaji'} · {periodLabel(r.period)}</span><ChevronRight className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5" /></div>
+              <div className="flex items-center justify-between"><span className="text-sm text-muted-foreground">{r.kind === 'thr' ? 'THR' : r.kind === 'bonus' ? 'Bonus' : 'Gaji'} · {periodLabel(r.period)}</span><ChevronRight className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5" /></div>
               <p className="money mt-2 text-2xl font-semibold">{rupiah(r.thp)}</p>
               <p className="mt-1 text-xs text-muted-foreground">Bruto {rupiah(r.gross)}{r.pay_date ? ` · dibayar ${shortDate(r.pay_date)}` : ''}</p>
             </button>

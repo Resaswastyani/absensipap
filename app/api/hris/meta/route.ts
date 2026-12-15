@@ -1,9 +1,10 @@
 import { ok, route } from '@/lib/server/api'
 import { query } from '@/lib/server/db'
+import { HR_MENU_KEYS } from '@/lib/hris/menus'
 
 /** Data referensi untuk form HRIS (lookup, cabang, divisi, shift, pegawai, aset). */
 export const GET = route('any', async ({ user }) => {
-  const isAdmin = user.role === 'admin'
+  const isAdmin = user.role === 'admin' || user.hr_menus.length > 0
   const [lookups, branches, departments, shifts, employees, assets, locations] = await Promise.all([
     query<{ id: number; category: string; name: string; code: string | null; parent_id: number | null }>(
       'SELECT id, category, name, code, parent_id FROM hr_lookups WHERE is_active = 1 ORDER BY category, sort, name'),
@@ -20,5 +21,5 @@ export const GET = route('any', async ({ user }) => {
   ])
   const grouped: Record<string, { id: number; name: string; code: string | null; parent_id: number | null }[]> = {}
   for (const l of lookups) (grouped[l.category] ??= []).push({ id: l.id, name: l.name, code: l.code, parent_id: l.parent_id })
-  return ok({ lookups: grouped, branches, departments, shifts, employees, assets, locations })
+  return ok({ lookups: grouped, branches, departments, shifts, employees, assets, locations, menus: user.role === 'admin' ? HR_MENU_KEYS : user.hr_menus })
 })

@@ -4,6 +4,7 @@ import { query, queryOne } from '@/lib/server/db'
 import { parseJson } from '@/lib/server/hris/core'
 import { getBalance } from '@/lib/server/hris/leave'
 import { cancelRequest, decideRequest } from '@/lib/server/hris/requests'
+import { canMenu } from '@/lib/server/auth'
 
 type P = { id: string }
 
@@ -21,7 +22,7 @@ export const GET = route<P>('any', async ({ user, params }) => {
        FROM hr_request_steps s LEFT JOIN users u ON u.id = s.decided_by WHERE s.request_id = ? ORDER BY s.step`,
     [id],
   )
-  const involved = user.role === 'admin' || r.user_id === user.id || r.created_by === user.id || steps.some((s) => s.approver_id === user.id)
+  const involved = canMenu(user, 'transaksi') || r.user_id === user.id || r.created_by === user.id || steps.some((s) => s.approver_id === user.id)
   if (!involved) throw new ApiError(403, 'Anda tidak memiliki akses.')
   const balance = r.type === 'cuti' && r.start_date ? await getBalance(r.user_id, Number(r.start_date.slice(0, 4))) : null
   return ok({ ...r, payload: parseJson(r.payload, {}), steps, balance })

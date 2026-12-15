@@ -55,7 +55,7 @@ type Line = { name: string; amount: number; taxable?: boolean; benefit?: boolean
 type Comp = { code?: string; name: string; amount: number; kind?: 'pendapatan' | 'potongan'; taxable?: boolean }
 
 /** Hitung (ulang) payroll gaji untuk satu periode. Hanya boleh pada status draft. */
-export async function computePayroll(period: string, kind: 'gaji' | 'thr', userId: number) {
+export async function computePayroll(period: string, kind: 'gaji' | 'thr' | 'bonus', userId: number) {
   const s = await getSettings()
   const run = await queryOne<{ id: number; status: string }>('SELECT id, status FROM payroll_runs WHERE period = ? AND kind = ?', [period, kind])
   if (run && run.status !== 'draft') throw new ApiError(409, 'Payroll periode ini sudah final/terkunci.')
@@ -67,9 +67,11 @@ export async function computePayroll(period: string, kind: 'gaji' | 'thr', userI
        LEFT JOIN employee_salaries s ON s.user_id = u.id
        LEFT JOIN employee_profiles p ON p.user_id = u.id
       WHERE u.is_active = 1 AND (u.role = 'employee' OR u.can_attend = 1)
-        AND ((s.user_id IS NOT NULL AND (s.in_payroll = 1 OR s.base_salary > 0)) OR (? = 'gaji' AND EXISTS (SELECT 1 FROM payroll_adjustments a WHERE a.user_id = u.id AND a.period = ? AND a.kind = 'pendapatan')))
+        AND IF(? = 'bonus',
+          EXISTS (SELECT 1 FROM payroll_bonuses b WHERE b.user_id = u.id AND b.period = ?),
+          (s.user_id IS NOT NULL AND (s.in_payroll = 1 OR s.base_salary > 0)) OR (? = 'gaji' AND EXISTS (SELECT 1 FROM payroll_adjustments a WHERE a.user_id = u.id AND a.period = ? AND a.kind = 'pendapatan')))
       ORDER BY u.name`,
-    [kind, period],
+    [kind, period, kind, period],
   )
   const { start, end } = payrollWindow(period, Number(s.cutoff_day))
 
@@ -87,11 +89,15 @@ export async function computePayroll(period: string, kind: 'gaji' | 'thr', userI
     for (const e of employees) {
       const base = Number(e.base_salary ?? 0)
       const comps = parseJson<Comp[]>(e.components, [])
-      const earnings: Line[] = [{ name: kind === 'thr' ? 'THR' : 'Gaji pokok', amount: 0, taxable: true }]
+      const earnings: Line[] = [{ name: kind === 'thr' ? 'THR' : kind === 'bonus' ? 'Bonus' : 'Gaji pokok', amount: 0, taxable: true }]
       const deductions: Line[] = []
       const fixedAllowance = comps.filter((c) => (c.kind ?? 'pendapatan') === 'pendapatan').reduce((sum, c) => sum + Number(c.amount || 0), 0)
 
-      if (kind === 'thr') {
+      if (kind === 'bonus') {
+        const b = await queryOne<{ amount: number; note: string | null }>('SELECT amount, note FROM payroll_bonuses WHERE user_id = ? AND period = ?', [e.id, period])
+        earnings[0].amount = Math.round(Number(b?.amount ?? 0))
+        if (b?.note) earnings[0].name = `Bonus (${b.note})`
+      } else if (kind === 'thr') {
         // THR: 1x (gaji pokok + tunjangan tetap), prorata bila masa kerja < 12 bulan
         const months = e.join_date ? Math.max(0, (Date.parse(end) - Date.parse(e.join_date)) / (30.4375 * 86400000)) : 12
         if (months < 1) continue
@@ -164,8 +170,8 @@ export async function computePayroll(period: string, kind: 'gaji' | 'thr', userI
         const nettoTahun = (brutoBulan - biayaJabatan - jhtE - jpE) * 12
         const pkp = Math.max(0, Math.floor((nettoTahun - ptkp) / 1000) * 1000)
         pph21 = Math.round(progressiveTax(pkp) / 12)
-      } else if (kind === 'thr') {
-        // PPh21 THR = selisih pajak setahun dengan dan tanpa THR
+      } else if (kind === 'thr' || kind === 'bonus') {
+        // PPh21 THR/bonus = selisih pajak setahun dengan dan tanpa THR
         const annual = (base + fixedAllowance) * 12
         const net = (bruto: number) => bruto - Math.min(bruto * 0.05, 6_000_000)
         const pkpOf = (bruto: number) => Math.max(0, Math.floor((net(bruto) - ptkp) / 1000) * 1000)

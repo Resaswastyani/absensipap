@@ -5,13 +5,14 @@ import { parseJson } from '@/lib/server/hris/core'
 import { PROFILE_COLUMNS, profileSchema, salarySchema } from '@/lib/server/hris/employees'
 import { getBalance } from '@/lib/server/hris/leave'
 import { nowJakarta } from '@/lib/server/time'
+import { canMenu } from '@/lib/server/auth'
 
 type P = { id: string }
 
 /** Profil pegawai: admin semua; pegawai hanya miliknya (tanpa data gaji). */
 export const GET = route<P>('any', async ({ user, params }) => {
   const id = params.id === 'me' ? user.id : parseId(params.id)
-  const isAdmin = user.role === 'admin'
+  const isAdmin = canMenu(user, 'pegawai')
   if (!isAdmin && id !== user.id) throw new ApiError(403, 'Anda tidak memiliki akses.')
   const u = await queryOne<Record<string, unknown>>(
     `SELECT u.id, u.nik, u.name, u.email, u.phone, u.role, u.is_active, u.hris_only, u.position, u.department_id, d.name AS department,
@@ -49,7 +50,7 @@ export const GET = route<P>('any', async ({ user, params }) => {
 
 const putSchema = z.object({ profile: profileSchema, salary: salarySchema.optional().nullable() })
 
-export const PUT = route<P>(['admin'], async ({ req, user, ip, params }) => {
+export const PUT = route<P>({ menu: 'pegawai' }, async ({ req, user, ip, params }) => {
   const id = parseId(params.id)
   const b = await parseBody(req, putSchema)
   const p = b.profile

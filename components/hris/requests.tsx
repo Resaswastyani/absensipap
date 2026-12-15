@@ -73,12 +73,12 @@ export function NewRequestDialog({ open, onClose, onCreated, isAdmin, initialTyp
 
   useEffect(() => {
     if (type?.key !== 'cuti' || !open) return
-    api<{ remaining: number }[]>('/api/hris/leave-balances').then((r) => {
+    api<{ remaining: number }[]>('/api/hris/leave-balances?mine=1').then((r) => {
       if (!isAdmin) setBalance(r[0] ?? null)
     }).catch(() => {})
   }, [type, open, isAdmin])
 
-  const available = REQUEST_TYPES.filter((t) => isAdmin || !t.adminOnly)
+  const available = REQUEST_TYPES.filter((t) => (isAdmin || !t.adminOnly) && (!t.menu || meta.menus.includes(t.menu)))
   const set = (k: string, v: string) => setValues((s) => ({ ...s, [k]: v }))
 
   const submit = async (e: FormEvent) => {

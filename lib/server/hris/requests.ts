@@ -1,8 +1,8 @@
 import 'server-only'
 import type { PoolConnection } from 'mysql2/promise'
-import { REQUEST_TYPE_MAP, type RequestType } from '@/lib/hris/types'
+import { PAYROLL_KIND_OF, REQUEST_TYPE_MAP, type RequestType } from '@/lib/hris/types'
 import { ApiError } from '../api'
-import type { CurrentUser } from '../auth'
+import { canMenu, type CurrentUser } from '../auth'
 import { execute, pool, query, queryOne } from '../db'
 import { addDays, nowJakarta } from '../time'
 import { employeeCtx, parseJson, workingDates } from './core'
@@ -34,6 +34,9 @@ export async function validateRequest(def: RequestType, input: Record<string, un
     switch (f.type) {
       case 'date':
         if (typeof v !== 'string' || !DATE.test(v)) throw new ApiError(422, `${f.label} tidak valid.`)
+        payload[f.name] = v; break
+      case 'month':
+        if (typeof v !== 'string' || !/^\d{4}-(0[1-9]|1[0-2])$/.test(v)) throw new ApiError(422, `${f.label} tidak valid.`)
         payload[f.name] = v; break
       case 'time':
         if (typeof v !== 'string' || !TIME.test(v)) throw new ApiError(422, `${f.label} tidak valid.`)
@@ -149,8 +152,9 @@ async function resolveSteps(type: string, subjectId: number): Promise<Step[]> {
 export async function createRequest(user: CurrentUser, typeKey: string, subjectId: number, input: Record<string, unknown>) {
   const def = REQUEST_TYPE_MAP[typeKey]
   if (!def) throw new ApiError(404, 'Jenis pengajuan tidak dikenal.')
-  const isAdmin = user.role === 'admin'
+  const isAdmin = canMenu(user, 'transaksi')
   if (def.adminOnly && !isAdmin) throw new ApiError(403, 'Pengajuan ini hanya dapat dibuat oleh HR/Admin.')
+  if (def.menu && !canMenu(user, def.menu)) throw new ApiError(403, 'Anda tidak memiliki akses untuk pengajuan ini.')
   if (subjectId !== user.id && !isAdmin) throw new ApiError(403, 'Anda hanya dapat mengajukan untuk diri sendiri.')
   const subject = await employeeCtx(subjectId)
   if (!subject || !subject.is_active) throw new ApiError(404, 'Pegawai tidak ditemukan atau nonaktif.')
@@ -225,7 +229,7 @@ export async function decideRequest(user: CurrentUser, requestId: number, action
     if (req.status !== 'menunggu') throw new ApiError(409, 'Pengajuan ini sudah diproses.')
     if (req.user_id === user.id) throw new ApiError(403, 'Pengajuan milik sendiri harus disetujui orang lain.')
     const [[step]] = await conn.query<import('mysql2').RowDataPacket[]>('SELECT * FROM hr_request_steps WHERE request_id = ? AND step = ?', [requestId, req.current_step])
-    const allowed = user.role === 'admin' || (step && step.approver_id === user.id)
+    const allowed = canMenu(user, 'transaksi') || (step && step.approver_id === user.id)
     if (!allowed) throw new ApiError(403, 'Anda bukan penyetuju untuk tahap ini.')
     if (action === 'reject' && !note) throw new ApiError(422, 'Sertakan alasan penolakan.')
 
@@ -364,6 +368,28 @@ async function applyEffects(conn: PoolConnection, req: RequestRow & { payload: R
     case 'aset': {
       if (p.asset_id) {
         await conn.execute('UPDATE assets SET holder_id = ? WHERE id = ?', [p.jenis === 'Pengembalian' ? null : uid, Number(p.asset_id)])
+      }
+      break
+    }
+    case 'kunci_payroll':
+    case 'buka_kunci_payroll': {
+      const kind = PAYROLL_KIND_OF[String(p.jenis)] ?? 'gaji'
+      const [[run]] = await conn.query<import('mysql2').RowDataPacket[]>('SELECT id, status FROM payroll_runs WHERE period = ? AND kind = ? FOR UPDATE', [p.periode, kind])
+      if (!run) throw new ApiError(409, 'Payroll periode tersebut belum dibuat.')
+      if (req.type === 'kunci_payroll') {
+        if (run.status === 'terkunci') break
+        if (run.status === 'draft' && kind === 'gaji') {
+          // Sama seperti finalisasi: cicilan pinjaman tercatat terbayar
+          await conn.execute(
+            `UPDATE loans SET paid_count = paid_count + 1, status = IF(paid_count + 1 >= tenor, 'lunas', status)
+              WHERE status = 'berjalan' AND start_period <= ? AND paid_count < tenor
+                AND user_id IN (SELECT user_id FROM payroll_items WHERE run_id = ?)`,
+            [p.periode, run.id],
+          )
+        }
+        await conn.execute("UPDATE payroll_runs SET status = 'terkunci' WHERE id = ?", [run.id])
+      } else if (run.status === 'terkunci') {
+        await conn.execute("UPDATE payroll_runs SET status = 'final' WHERE id = ?", [run.id])
       }
       break
     }

@@ -2,13 +2,14 @@ import { z } from 'zod'
 import { ApiError, audit, ok, parseBody, route } from '@/lib/server/api'
 import { pool, query } from '@/lib/server/db'
 import { addDays, monthRange, nowJakarta } from '@/lib/server/time'
+import { canMenu } from '@/lib/server/auth'
 
 /** Jadwal kerja per bulan (roster). Admin: semua; pegawai: milik sendiri. */
 export const GET = route('any', async ({ req, user }) => {
   const month = req.nextUrl.searchParams.get('month') ?? nowJakarta().date.slice(0, 7)
   if (!/^\d{4}-\d{2}$/.test(month)) throw new ApiError(400, 'Bulan tidak valid.')
   const { start, end } = monthRange(month)
-  const isAdmin = user.role === 'admin'
+  const isAdmin = canMenu(user, 'jadwal')
   const dept = Number(req.nextUrl.searchParams.get('department')) || null
   const users = await query<{ id: number }>(
     `SELECT u.id, u.name, u.nik, d.name AS department, s.name AS default_shift FROM users u
@@ -37,7 +38,7 @@ const schema = z.object({
   weekdays: z.array(z.number().int().min(1).max(7)).optional(),
 })
 
-export const PUT = route(['admin'], async ({ req, user, ip }) => {
+export const PUT = route({ menu: 'jadwal' }, async ({ req, user, ip }) => {
   const b = await parseBody(req, schema)
   if (b.end < b.start) throw new ApiError(422, 'Tanggal selesai tidak boleh sebelum tanggal mulai.')
   if ((Date.parse(b.end) - Date.parse(b.start)) / 86400000 > 92) throw new ApiError(422, 'Maksimal 3 bulan sekali atur.')

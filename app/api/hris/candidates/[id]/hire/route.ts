@@ -15,7 +15,7 @@ async function suggestNik() {
   return `${prefix}${String(seq).padStart(3, '0')}`
 }
 
-export const GET = route<P>(['admin'], async () => ok({ nik: await suggestNik() }))
+export const GET = route<P>({ menu: 'rekrutmen' }, async () => ok({ nik: await suggestNik() }))
 
 const schema = z.object({
   nik: z.string().trim().min(3).max(30).regex(/^[A-Za-z0-9._-]+$/, 'NIP hanya huruf, angka, titik, strip.'),
@@ -26,7 +26,7 @@ const schema = z.object({
 })
 
 /** Kandidat diterima → buat akun pegawai + profil. Kata sandi diatur IT lewat menu Karyawan. */
-export const POST = route<P>(['admin'], async ({ req, user, ip, params }) => {
+export const POST = route<P>({ menu: 'rekrutmen' }, async ({ req, user, ip, params }) => {
   const id = parseId(params.id)
   const b = await parseBody(req, schema)
   const c = await queryOne<{ name: string; phone: string | null; position: string | null; hired_user_id: number | null }>(

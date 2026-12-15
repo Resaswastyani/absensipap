@@ -1,17 +1,19 @@
 import { ApiError, audit, ok, parseBody, parseId, route } from '@/lib/server/api'
 import { execute } from '@/lib/server/db'
+import { canMenu, type CurrentUser } from '@/lib/server/auth'
 import { MASTER } from '@/lib/server/hris/master'
 
 type P = { entity: string; id: string }
 
-function entityOf(name: string) {
+function entityOf(name: string, user: CurrentUser, read = false) {
   const e = MASTER[name]
   if (!e) throw new ApiError(404, 'Data tidak ditemukan.')
+  if (!canMenu(user, e.menu) && !(read && e.readMenus?.some((m) => canMenu(user, m)))) throw new ApiError(403, 'Anda tidak memiliki akses.')
   return e
 }
 
-export const PUT = route<P>(['admin'], async ({ req, user, ip, params }) => {
-  const e = entityOf(params.entity)
+export const PUT = route<P>('any', async ({ req, user, ip, params }) => {
+  const e = entityOf(params.entity, user)
   const id = parseId(params.id)
   const data = await parseBody(req, e.schema)
   if (e.ownerColumn) delete data[e.ownerColumn]
@@ -25,8 +27,8 @@ export const PUT = route<P>(['admin'], async ({ req, user, ip, params }) => {
   return ok({ id })
 })
 
-export const DELETE = route<P>(['admin'], async ({ user, ip, params }) => {
-  const e = entityOf(params.entity)
+export const DELETE = route<P>('any', async ({ user, ip, params }) => {
+  const e = entityOf(params.entity, user)
   const id = parseId(params.id)
   try {
     const r = await execute(`DELETE FROM ${e.table} WHERE id = ?`, [id])

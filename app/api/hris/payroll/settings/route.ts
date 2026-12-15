@@ -3,7 +3,7 @@ import { audit, ok, parseBody, route } from '@/lib/server/api'
 import { execute } from '@/lib/server/db'
 import { getSettings } from '@/lib/server/hris/payroll'
 
-export const GET = route(['admin'], async () => ok(await getSettings()))
+export const GET = route({ menu: 'pengaturan' }, async () => ok(await getSettings()))
 
 const pct = z.coerce.number().min(0).max(100)
 const schema = z.object({
@@ -14,7 +14,7 @@ const schema = z.object({
   overtime_divisor: z.coerce.number().min(1).max(400), umr: z.coerce.number().min(0),
 })
 
-export const PUT = route(['admin'], async ({ req, user, ip }) => {
+export const PUT = route({ menu: 'pengaturan' }, async ({ req, user, ip }) => {
   const b = await parseBody(req, schema)
   await execute('INSERT INTO payroll_settings (id, data) VALUES (1, ?) ON DUPLICATE KEY UPDATE data = VALUES(data)', [JSON.stringify(b)])
   await audit(user.id, 'hris_payroll_settings', 'payroll_settings', 1, b, ip)

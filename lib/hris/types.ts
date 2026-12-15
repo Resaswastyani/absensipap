@@ -1,11 +1,12 @@
 // Definisi jenis pengajuan HRIS — dipakai bersama oleh server (validasi, efek)
 // dan klien (form dinamis, detail, laporan). Menambah jenis baru cukup di sini.
+import type { HrMenu } from './menus'
 
 export type FieldSource = 'shift' | 'employee' | 'department' | 'branch' | 'asset' | 'lookup'
 export type RequestField = {
   name: string
   label: string
-  type: 'text' | 'textarea' | 'date' | 'time' | 'number' | 'money' | 'select'
+  type: 'text' | 'textarea' | 'date' | 'time' | 'month' | 'number' | 'money' | 'select'
   required?: boolean
   lookup?: string // kategori hr_lookups
   source?: Exclude<FieldSource, 'lookup'>
@@ -25,6 +26,7 @@ export type RequestType = {
   fields: RequestField[]
   amount?: string // nama field yang disimpan sebagai amount
   adminOnly?: boolean // hanya admin/HR yang dapat membuat
+  menu?: HrMenu // hanya pemegang menu HR ini yang dapat membuat
 }
 
 export const REQUEST_TYPES: RequestType[] = [
@@ -56,6 +58,19 @@ export const REQUEST_TYPES: RequestType[] = [
       { name: 'mulai', label: 'Mulai', type: 'time', required: true },
       { name: 'selesai', label: 'Selesai', type: 'time', required: true },
       { name: 'uraian', label: 'Uraian pekerjaan', type: 'textarea', required: true },
+    ],
+  },
+  {
+    key: 'sp_lembur', label: 'Surat Perintah Lembur', group: 'Kehadiran', icon: 'clipboard-clock',
+    description: 'Perintah lembur dari atasan untuk tim; tiap pegawai tetap mengajukan lembur sendiri.', dates: 'single', dateLabels: ['Tanggal lembur'],
+    amount: 'jumlah_orang',
+    fields: [
+      { name: 'department_id', label: 'Divisi', type: 'select', source: 'department', required: true },
+      { name: 'mulai', label: 'Mulai', type: 'time', required: true },
+      { name: 'selesai', label: 'Selesai', type: 'time', required: true },
+      { name: 'jumlah_orang', label: 'Jumlah orang', type: 'number', required: true },
+      { name: 'pegawai', label: 'Nama pegawai yang diperintahkan', type: 'textarea', required: true },
+      { name: 'pekerjaan', label: 'Pekerjaan / target', type: 'textarea', required: true },
     ],
   },
   {
@@ -135,6 +150,24 @@ export const REQUEST_TYPES: RequestType[] = [
     ],
   },
   {
+    key: 'kunci_payroll', label: 'Kunci Payroll', group: 'Keuangan', icon: 'lock',
+    description: 'Kunci slip gaji periode tertentu setelah disetujui; tidak bisa dihitung ulang.', dates: 'none', menu: 'payroll',
+    fields: [
+      { name: 'periode', label: 'Periode', type: 'month', required: true },
+      { name: 'jenis', label: 'Jenis payroll', type: 'select', options: ['Gaji bulanan', 'THR', 'Bonus'], required: true },
+      { name: 'alasan', label: 'Keterangan', type: 'textarea', required: true },
+    ],
+  },
+  {
+    key: 'buka_kunci_payroll', label: 'Buka Kunci Payroll', group: 'Keuangan', icon: 'lock-open',
+    description: 'Buka kembali payroll yang terkunci (menjadi final) setelah disetujui.', dates: 'none', menu: 'payroll',
+    fields: [
+      { name: 'periode', label: 'Periode', type: 'month', required: true },
+      { name: 'jenis', label: 'Jenis payroll', type: 'select', options: ['Gaji bulanan', 'THR', 'Bonus'], required: true },
+      { name: 'alasan', label: 'Alasan dibuka', type: 'textarea', required: true },
+    ],
+  },
+  {
     key: 'perubahan_data', label: 'Perubahan Data Pribadi', group: 'Kepegawaian', icon: 'user-pen',
     description: 'Ubah alamat, rekening, status menikah, dll.', dates: 'none',
     fields: [
@@ -188,6 +221,19 @@ export const REQUEST_TYPES: RequestType[] = [
     ],
   },
   {
+    key: 'mainpower', label: 'Permintaan Mainpower', group: 'Kepegawaian', icon: 'users-round',
+    description: 'Tambahan tenaga kerja sementara (harian/borongan) untuk periode tertentu.', dates: 'range', dateLabels: ['Mulai dibutuhkan', 'Sampai'],
+    amount: 'jumlah',
+    fields: [
+      { name: 'department_id', label: 'Divisi', type: 'select', source: 'department', required: true },
+      { name: 'posisi', label: 'Posisi / pekerjaan', type: 'text', required: true },
+      { name: 'jumlah', label: 'Jumlah orang', type: 'number', required: true },
+      { name: 'shift_id', label: 'Shift', type: 'select', source: 'shift' },
+      { name: 'jenis', label: 'Jenis tenaga', type: 'select', options: ['Harian', 'Borongan', 'Outsourcing', 'Magang'], required: true },
+      { name: 'alasan', label: 'Alasan kebutuhan', type: 'textarea', required: true },
+    ],
+  },
+  {
     key: 'aset', label: 'Permintaan / Pengembalian Aset', group: 'Aset', icon: 'package',
     description: 'Serah terima aset perusahaan.', dates: 'none',
     fields: [
@@ -197,6 +243,8 @@ export const REQUEST_TYPES: RequestType[] = [
     ],
   },
 ]
+
+export const PAYROLL_KIND_OF: Record<string, 'gaji' | 'thr' | 'bonus'> = { 'Gaji bulanan': 'gaji', THR: 'thr', Bonus: 'bonus' }
 
 export const REQUEST_TYPE_MAP = Object.fromEntries(REQUEST_TYPES.map((t) => [t.key, t])) as Record<string, RequestType>
 export const REQUEST_GROUPS = ['Kehadiran', 'Cuti & Izin', 'Keuangan', 'Kepegawaian', 'Aset'] as const
