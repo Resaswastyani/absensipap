@@ -19,13 +19,15 @@ const REPORTS: Record<string, Report> = {
       { key: 'menit_terlambat', label: 'Menit telat', kind: 'number' }, { key: 'izin', label: 'Izin', kind: 'number' },
       { key: 'sakit', label: 'Sakit', kind: 'number' }, { key: 'cuti', label: 'Cuti', kind: 'number' }, { key: 'alpha', label: 'Alpha', kind: 'number' },
     ],
-    sql: `SELECT u.nik, u.name, d.name AS department,
-            SUM(a.status = 'hadir') AS hadir, SUM(a.status = 'terlambat') AS terlambat, COALESCE(SUM(a.late_minutes), 0) AS menit_terlambat,
-            SUM(a.status = 'izin') AS izin, SUM(a.status = 'sakit') AS sakit, SUM(a.status = 'cuti') AS cuti, SUM(a.status = 'alpha') AS alpha
-          FROM users u LEFT JOIN departments d ON d.id = u.department_id
+    sql: `SELECT COALESCE(JSON_UNQUOTE(JSON_EXTRACT(p.personal, '$.nip_altius')), u.nik) AS nik, u.name, d.name AS department,
+            COALESCE(SUM(a.status = 'hadir'), 0) AS hadir, COALESCE(SUM(a.status = 'terlambat'), 0) AS terlambat, COALESCE(SUM(a.late_minutes), 0) AS menit_terlambat,
+            COALESCE(SUM(a.status = 'izin'), 0) AS izin, COALESCE(SUM(a.status = 'sakit'), 0) AS sakit, COALESCE(SUM(a.status = 'cuti'), 0) AS cuti, COALESCE(SUM(a.status = 'alpha'), 0) AS alpha
+          FROM users u LEFT JOIN departments d ON d.id = u.department_id LEFT JOIN employee_profiles p ON p.user_id = u.id
           LEFT JOIN attendance a ON a.user_id = u.id AND a.work_date BETWEEN ? AND ?
-          WHERE u.is_active = 1 AND u.hris_only = 0 AND (u.role = 'employee' OR u.can_attend = 1) GROUP BY u.id ORDER BY u.name`,
-    params: ({ start, end }) => [start, end],
+          WHERE u.is_active = 1 AND (u.role = 'employee' OR u.can_attend = 1)
+            AND (u.hris_only = 0 OR EXISTS (SELECT 1 FROM attendance x WHERE x.user_id = u.id AND x.work_date BETWEEN ? AND ?))
+          GROUP BY u.id ORDER BY nik`,
+    params: ({ start, end }) => [start, end, start, end],
   },
   cuti_izin: {
     title: 'Laporan Cuti & Izin',
