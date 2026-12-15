@@ -29,3 +29,6 @@ next-env.d.ts
 
 # foto absensi lokal
 /storage
+
+# Ekspor data dari Altius (data pribadi) — JANGAN di-commit
+/data-import

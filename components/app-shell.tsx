@@ -4,7 +4,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import {
-  CalendarCheck2, ChevronsUpDown, Fingerprint, House, KeyRound, LayoutDashboard, LogOut, Moon,
+  ArrowUpRight, Briefcase, CalendarCheck2, ChevronsUpDown, Fingerprint, House, KeyRound, LayoutDashboard, LogOut, Moon,
   Settings, Sun, UserRound, Users,
 } from 'lucide-react'
 import { api } from '@/lib/client'
@@ -23,12 +23,14 @@ const NAV: Record<Role, NavItem[]> = {
     { href: '/karyawan', label: 'Beranda', icon: House, exact: true },
     { href: '/karyawan/riwayat', label: 'Riwayat', icon: CalendarCheck2 },
     { href: '/karyawan/profil', label: 'Profil', icon: UserRound },
+    { href: '/hris', label: 'HRIS', icon: Briefcase },
   ],
   admin: [
     { href: '/admin', label: 'Ringkasan', icon: LayoutDashboard, exact: true },
     { href: '/admin/karyawan', label: 'Karyawan', icon: Users },
     { href: '/admin/absensi', label: 'Absensi', icon: CalendarCheck2 },
     { href: '/admin/pengaturan', label: 'Pengaturan', icon: Settings },
+    { href: '/hris', label: 'HRIS', icon: Briefcase },
   ],
 }
 
@@ -78,6 +80,7 @@ export function AppShell({ role, user, children }: { role: Role; user: ShellUser
       </DropdownMenuLabel>
       <DropdownMenuSeparator />
       <DropdownMenuItem onSelect={() => router.push(profileHref)}><UserRound /> Profil saya</DropdownMenuItem>
+      <DropdownMenuItem onSelect={() => router.push('/hris')}><Briefcase /> Buka HRIS</DropdownMenuItem>
       {role === 'admin' && <DropdownMenuItem onSelect={() => router.push(`${profileHref}#keamanan`)}><KeyRound /> Ganti kata sandi</DropdownMenuItem>}
       <DropdownMenuItem onSelect={toggle}>{theme === 'light' ? <Moon /> : <Sun />} {theme === 'light' ? 'Mode gelap' : 'Mode terang'}</DropdownMenuItem>
       <DropdownMenuSeparator />
@@ -101,9 +104,11 @@ export function AppShell({ role, user, children }: { role: Role; user: ShellUser
           <nav className="flex flex-1 flex-col gap-1 overflow-y-auto p-3">
             {items.map(({ href, label, icon: Icon, exact }) => {
               const active = isActive(href, exact)
+              const external = href === '/hris'
               const cls = cn(
                 'flex h-10 items-center justify-center gap-3 rounded-md px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground lg:justify-start',
                 active && 'bg-primary/10 text-primary hover:bg-primary/10 hover:text-primary',
+                external && 'mt-3 border border-dashed border-primary/30 text-primary hover:bg-primary/5 hover:text-primary',
               )
               return (
                 <div key={href}>
@@ -114,7 +119,8 @@ export function AppShell({ role, user, children }: { role: Role; user: ShellUser
                   </div>
                   <Link href={href} aria-current={active ? 'page' : undefined} className={cn(cls, 'hidden lg:flex')}>
                     <Icon className="size-[18px] shrink-0" />
-                    <span className="truncate">{label}</span>
+                    <span className="truncate">{external ? 'Buka HRIS' : label}</span>
+                    {external && <ArrowUpRight className="ml-auto size-4 opacity-70" />}
                   </Link>
                 </div>
               )

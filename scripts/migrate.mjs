@@ -20,7 +20,10 @@ const conn = await mysql.createConnection({
 })
 
 await conn.query(sql)
-console.log('Skema database siap.')
+// Modul HRIS
+const hris = await readFile(path.join(root, 'db', 'hris.sql'), 'utf8')
+await conn.query(hris)
+console.log('Skema database siap (absensi + HRIS).')
 
 const [admins] = await conn.query("SELECT COUNT(*) AS n FROM users WHERE role = 'admin'")
 if (admins[0].n === 0) {

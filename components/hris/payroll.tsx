@@ -1,0 +1,285 @@
+'use client'
+
+import { useCallback, useEffect, useState } from 'react'
+import Link from 'next/link'
+import { ArrowLeft, Calculator, ChevronRight, Download, Lock, Printer, RotateCcw, Trash2, Wallet } from 'lucide-react'
+import { api, errorMessage } from '@/lib/client'
+import { dateTime, shortDate } from '@/lib/format'
+import { cn } from '@/lib/utils'
+import { Alert, Avatar, Button, Card, ConfirmDialog, EmptyState, Field, Modal, PageHeader, Skeleton, StatCard, Tabs, useToast } from '../kit'
+import { Input, NativeSelect } from '../ui/input'
+import { CrudTable } from './crud'
+import { periodLabel, ReqStatus, rupiah, thisMonth } from './ui'
+
+type Totals = { pegawai: number; gross: number; potongan: number; bpjs_pegawai: number; bpjs_perusahaan: number; pph21: number; thp: number }
+type Run = { id: number; period: string; kind: 'gaji' | 'thr' | 'bonus'; status: string; pay_date: string | null; totals: Totals | null; created_at: string; updated_at: string; created_by_name: string | null }
+type Line = { name: string; amount: number; taxable?: boolean }
+type Details = { earnings: Line[]; deductions: Line[]; bpjs: Line[]; bpjs_company: number; pph21: number; window?: { start: string; end: string } }
+type Item = { id: number; user_id: number; name: string; nik: string; department: string | null; gross: number; deductions: number; bpjs_employee: number; bpjs_company: number; pph21: number; thp: number; details: Details }
+
+const KIND = { gaji: 'Gaji bulanan', thr: 'THR', bonus: 'Bonus' } as const
+
+/* ------------------------------------------------------------------ */
+/* Daftar payroll                                                      */
+/* ------------------------------------------------------------------ */
+export function PayrollPage() {
+  const toast = useToast()
+  const [tab, setTab] = useState<'proses' | 'tambahan'>('proses')
+  const [runs, setRuns] = useState<Run[] | null>(null)
+  const [error, setError] = useState('')
+  const [create, setCreate] = useState(false)
+  const [form, setForm] = useState({ period: thisMonth(), kind: 'gaji' })
+  const [busy, setBusy] = useState(false)
+  const [adjPeriod, setAdjPeriod] = useState(thisMonth())
+
+  const load = useCallback(() => api<Run[]>('/api/hris/payroll').then(setRuns).catch((e) => setError(errorMessage(e))), [])
+  useEffect(() => { load() }, [load])
+
+  const compute = async () => {
+    setBusy(true)
+    try {
+      const r = await api<{ runId: number; totals: Totals }>('/api/hris/payroll', { method: 'POST', body: form })
+      toast(`Payroll dihitung untuk ${r.totals.pegawai} pegawai.`)
+      window.location.href = `/hris/payroll/${r.runId}`
+    } catch (e) { toast(errorMessage(e), 'danger') } finally { setBusy(false) }
+  }
+
+  const last = runs?.find((r) => r.kind === 'gaji')
+
+  return (
+    <div className="grid grid-cols-1 gap-6">
+      <PageHeader title="Payroll" description="Hitung gaji bulanan dan THR: komponen tetap, lembur disetujui, pendapatan/potongan tambahan, cicilan pinjaman, BPJS, dan PPh21."
+        actions={<Button icon={<Calculator />} onClick={() => setCreate(true)}>Proses payroll</Button>} />
+      {error && <Alert tone="danger">{error}</Alert>}
+      {last?.totals && (
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <StatCard label={`Total THP · ${periodLabel(last.period)}`} value={<span className="money text-xl sm:text-2xl">{rupiah(last.totals.thp)}</span>} icon={<Wallet />} />
+          <StatCard label="Bruto" value={<span className="money text-xl sm:text-2xl">{rupiah(last.totals.gross)}</span>} icon={<Wallet />} tone="info" />
+          <StatCard label="BPJS perusahaan" value={<span className="money text-xl sm:text-2xl">{rupiah(last.totals.bpjs_perusahaan)}</span>} icon={<Wallet />} tone="warning" />
+          <StatCard label="PPh21" value={<span className="money text-xl sm:text-2xl">{rupiah(last.totals.pph21)}</span>} icon={<Wallet />} tone="danger" />
+        </div>
+      )}
+      <Tabs value={tab} onChange={setTab} items={[{ value: 'proses', label: 'Riwayat proses' }, { value: 'tambahan', label: 'Pendapatan/potongan tambahan' }]} />
+
+      {tab === 'proses' && (
+        <Card flush>
+          {!runs ? <div className="p-5"><Skeleton rows={5} /></div> : runs.length === 0 ? <EmptyState icon={<Calculator />} title="Belum ada payroll" description="Lengkapi gaji pokok pegawai di menu Pegawai → Payroll, lalu klik Proses payroll." /> : (
+            <table className="rtable">
+              <thead><tr><th>Periode</th><th>Pegawai</th><th>Total THP</th><th data-wide>Diperbarui</th><th>Status</th><th className="w-0" /></tr></thead>
+              <tbody>
+                {runs.map((r) => (
+                  <tr key={r.id} className="cursor-pointer" onClick={() => { window.location.href = `/hris/payroll/${r.id}` }}>
+                    <td data-primary><span className="font-medium">{periodLabel(r.period)}</span><span className="sub">{KIND[r.kind]}</span></td>
+                    <td data-label="Pegawai">{r.totals?.pegawai ?? 0}</td>
+                    <td data-label="Total THP" className="money font-medium">{rupiah(r.totals?.thp ?? 0)}</td>
+                    <td data-label="Diperbarui" data-wide>{dateTime(r.updated_at)}</td>
+                    <td data-label="Status"><ReqStatus status={r.status} /></td>
+                    <td data-desktop><ChevronRight className="size-4 text-muted-foreground" /></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </Card>
+      )}
+
+      {tab === 'tambahan' && (
+        <div className="grid grid-cols-1 gap-3">
+          <div className="flex items-center gap-2"><span className="text-sm text-muted-foreground">Periode</span><Input type="month" className="w-44" value={adjPeriod} onChange={(e) => setAdjPeriod(e.target.value)} aria-label="Periode" /></div>
+          <CrudTable<Record<string, unknown> & { id: number }> entity="adjustments" filters={{ period: adjPeriod }} fixed={{ period: adjPeriod }}
+            title={`Tambahan ${periodLabel(adjPeriod)}`} description="Insentif, bonus kecil, denda, atau potongan sekali bayar. Ikut terhitung saat payroll periode ini diproses."
+            addLabel="Tambah" searchKeys={['user_name', 'name']}
+            fields={[
+              { name: 'user_id', label: 'Pegawai', type: 'select', source: 'employees', required: true, wide: true },
+              { name: 'kind', label: 'Jenis', type: 'select', required: true, options: [{ value: 'pendapatan', label: 'Pendapatan' }, { value: 'potongan', label: 'Potongan' }], defaultValue: 'pendapatan' },
+              { name: 'name', label: 'Keterangan', required: true }, { name: 'amount', label: 'Nominal', type: 'money', required: true },
+              { name: 'taxable', label: 'Kena pajak', type: 'switch', defaultValue: true },
+            ]}
+            columns={[
+              { key: 'user_name', label: 'Pegawai', render: (r) => <span><span className="font-medium">{String(r.user_name)}</span><span className="sub">{String(r.nik)}</span></span> },
+              { key: 'name', label: 'Keterangan' },
+              { key: 'kind', label: 'Jenis', render: (r) => <span className={r.kind === 'potongan' ? 'text-destructive' : 'text-success'}>{r.kind === 'potongan' ? 'Potongan' : 'Pendapatan'}</span> },
+              { key: 'amount', label: 'Nominal', render: (r) => <span className="money font-medium">{rupiah(r.amount as number)}</span> },
+            ]} />
+        </div>
+      )}
+
+      <Modal open={create} onClose={() => setCreate(false)} title="Proses payroll" description="Payroll draft dapat dihitung ulang sampai difinalkan."
+        footer={<><Button variant="secondary" onClick={() => setCreate(false)}>Batal</Button><Button loading={busy} icon={<Calculator />} onClick={compute}>Hitung</Button></>}>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <Field label="Periode" htmlFor="pr-p"><Input id="pr-p" type="month" value={form.period} onChange={(e) => setForm({ ...form, period: e.target.value })} /></Field>
+          <Field label="Jenis" htmlFor="pr-k">
+            <NativeSelect id="pr-k" value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value })}><option value="gaji">Gaji bulanan</option><option value="thr">THR</option></NativeSelect>
+          </Field>
+        </div>
+        <Alert tone="info">Pegawai yang dihitung: aktif, bisa absen, dan sudah memiliki gaji pokok. Lembur yang dihitung adalah yang disetujui dalam rentang cut-off.</Alert>
+      </Modal>
+    </div>
+  )
+}
+
+/* ------------------------------------------------------------------ */
+/* Detail payroll                                                      */
+/* ------------------------------------------------------------------ */
+export function PayrollRunPage({ id }: { id: number }) {
+  const toast = useToast()
+  const [d, setD] = useState<{ run: Run; items: Item[] } | null>(null)
+  const [error, setError] = useState('')
+  const [slip, setSlip] = useState<Item | null>(null)
+  const [confirm, setConfirm] = useState<null | 'final' | 'terkunci' | 'draft' | 'hapus'>(null)
+  const [busy, setBusy] = useState(false)
+  const load = useCallback(() => api<{ run: Run; items: Item[] }>(`/api/hris/payroll/${id}`).then(setD).catch((e) => setError(errorMessage(e))), [id])
+  useEffect(() => { load() }, [load])
+
+  const recompute = async () => {
+    if (!d) return
+    setBusy(true)
+    try { await api('/api/hris/payroll', { method: 'POST', body: { period: d.run.period, kind: d.run.kind } }); toast('Payroll dihitung ulang.'); load() } catch (e) { toast(errorMessage(e), 'danger') } finally { setBusy(false) }
+  }
+  const doConfirm = async () => {
+    if (!confirm) return
+    setBusy(true)
+    try {
+      if (confirm === 'hapus') { await api(`/api/hris/payroll/${id}`, { method: 'DELETE' }); window.location.href = '/hris/payroll'; return }
+      await api(`/api/hris/payroll/${id}`, { method: 'PATCH', body: { status: confirm } })
+      toast(confirm === 'final' ? 'Payroll difinalkan. Slip gaji kini terlihat oleh pegawai.' : confirm === 'terkunci' ? 'Payroll dikunci.' : 'Payroll dikembalikan ke draft.')
+      setConfirm(null); load()
+    } catch (e) { toast(errorMessage(e), 'danger') } finally { setBusy(false) }
+  }
+
+  if (error) return <Alert tone="danger">{error}</Alert>
+  if (!d) return <Card><Skeleton rows={8} /></Card>
+  const t = d.run.totals
+  const csv = () => { window.location.href = `/api/hris/reports?type=payroll&month=${d.run.period}&format=csv` }
+
+  return (
+    <div className="grid grid-cols-1 gap-6">
+      <Link href="/hris/payroll" className="inline-flex w-fit items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="size-4" /> Semua payroll</Link>
+      <PageHeader title={`${KIND[d.run.kind]} · ${periodLabel(d.run.period)}`}
+        description={<span className="inline-flex flex-wrap items-center gap-2"><ReqStatus status={d.run.status} />{d.items[0]?.details.window && <span>Rentang absensi {shortDate(d.items[0].details.window.start)} – {shortDate(d.items[0].details.window.end)}</span>}</span>}
+        actions={<>
+          {d.run.kind === 'gaji' && <Button variant="secondary" icon={<Download />} onClick={csv}>CSV</Button>}
+          {d.run.status === 'draft' && <>
+            <Button variant="secondary" icon={<Trash2 />} onClick={() => setConfirm('hapus')}>Hapus</Button>
+            <Button variant="secondary" icon={<RotateCcw />} loading={busy && !confirm} onClick={recompute}>Hitung ulang</Button>
+            <Button onClick={() => setConfirm('final')}>Finalkan</Button>
+          </>}
+          {d.run.status === 'final' && <>
+            <Button variant="secondary" onClick={() => setConfirm('draft')}>Kembalikan ke draft</Button>
+            <Button icon={<Lock />} onClick={() => setConfirm('terkunci')}>Kunci periode</Button>
+          </>}
+        </>} />
+      {t && (
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+          {([['Pegawai', String(t.pegawai)], ['Bruto', rupiah(t.gross)], ['Potongan', rupiah(t.potongan)], ['BPJS pegawai', rupiah(t.bpjs_pegawai)], ['PPh21', rupiah(t.pph21)], ['Total THP', rupiah(t.thp)]] as const).map(([l, v], i) => (
+            <Card key={l} className={cn(i === 5 && 'border-primary/30 bg-primary/[0.04]')}><p className="text-xs text-muted-foreground">{l}</p><p className="money mt-1 text-lg font-semibold">{v}</p></Card>
+          ))}
+        </div>
+      )}
+      <Card flush>
+        {d.items.length === 0 ? <EmptyState title="Tidak ada pegawai dihitung" description="Pastikan gaji pokok pegawai sudah diisi." /> : (
+          <table className="rtable">
+            <thead><tr><th>Pegawai</th><th>Bruto</th><th data-wide>Potongan</th><th data-wide>BPJS</th><th>PPh21</th><th>THP</th><th className="w-0" /></tr></thead>
+            <tbody>
+              {d.items.map((i) => (
+                <tr key={i.id} className="cursor-pointer" onClick={() => setSlip(i)}>
+                  <td data-primary><span className="flex items-center gap-3"><Avatar name={i.name} size={32} /><span><span className="block font-medium">{i.name}</span><span className="sub">{i.department ?? i.nik}</span></span></span></td>
+                  <td data-label="Bruto" className="money">{rupiah(i.gross)}</td>
+                  <td data-label="Potongan" data-wide className="money">{rupiah(i.deductions)}</td>
+                  <td data-label="BPJS" data-wide className="money">{rupiah(i.bpjs_employee)}</td>
+                  <td data-label="PPh21" className="money">{rupiah(i.pph21)}</td>
+                  <td data-label="THP" className="money font-semibold">{rupiah(i.thp)}</td>
+                  <td data-desktop><ChevronRight className="size-4 text-muted-foreground" /></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </Card>
+      <Modal open={slip !== null} onClose={() => setSlip(null)} title="Slip gaji" size="lg"
+        footer={<Button variant="secondary" icon={<Printer />} onClick={() => window.print()}>Cetak</Button>}>
+        {slip && <Payslip name={slip.name} nik={slip.nik} department={slip.department} period={d.run.period} kind={d.run.kind} item={slip} />}
+      </Modal>
+      <ConfirmDialog open={confirm !== null} tone={confirm === 'hapus' ? 'danger' : 'primary'}
+        title={{ final: 'Finalkan payroll?', terkunci: 'Kunci periode?', draft: 'Kembalikan ke draft?', hapus: 'Hapus payroll draft?' }[confirm ?? 'final']}
+        message={{
+          final: 'Slip gaji akan terlihat oleh pegawai dan cicilan pinjaman periode ini dicatat terbayar.',
+          terkunci: 'Periode terkunci tidak dapat diubah atau dihitung ulang lagi.',
+          draft: 'Slip gaji disembunyikan kembali dan pencatatan cicilan pinjaman dibatalkan.',
+          hapus: 'Semua hasil hitung periode ini akan dihapus.',
+        }[confirm ?? 'final']}
+        confirmLabel={{ final: 'Finalkan', terkunci: 'Kunci', draft: 'Kembalikan', hapus: 'Hapus' }[confirm ?? 'final']}
+        loading={busy} onConfirm={doConfirm} onClose={() => setConfirm(null)} />
+    </div>
+  )
+}
+
+/* ------------------------------------------------------------------ */
+/* Slip gaji                                                           */
+/* ------------------------------------------------------------------ */
+export function Payslip({ name, nik, department, period, kind, item }: { name: string; nik: string; department: string | null; period: string; kind: string; item: Pick<Item, 'gross' | 'thp' | 'pph21' | 'bpjs_employee' | 'deductions' | 'details'> }) {
+  const d = item.details
+  const deductions: Line[] = [...(d.bpjs ?? []), ...(item.pph21 ? [{ name: 'PPh21', amount: item.pph21 }] : []), ...(d.deductions ?? [])]
+  const totalDed = deductions.reduce((t, x) => t + Number(x.amount), 0)
+  return (
+    <div className="payslip grid gap-5 text-sm">
+      <div className="flex items-start justify-between gap-4 border-b pb-4">
+        <div className="flex items-center gap-3">
+          <span className="brand-mark" style={{ width: 40, height: 40 }}><img src="/logo-mark.png" alt="" width={512} height={512} /></span>
+          <div><p className="font-semibold">PT Pandawa Amerta Packindo</p><p className="text-xs text-muted-foreground">Slip {kind === 'thr' ? 'THR' : 'gaji'} · {periodLabel(period)}</p></div>
+        </div>
+        <span className="rounded-md bg-muted px-2 py-1 text-[11px] font-medium text-muted-foreground">RAHASIA</span>
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        <div><p className="text-xs text-muted-foreground">Nama</p><p className="font-medium">{name}</p></div>
+        <div><p className="text-xs text-muted-foreground">NIP · Divisi</p><p className="font-medium">{nik}{department ? ` · ${department}` : ''}</p></div>
+      </div>
+      <div className="grid gap-5 sm:grid-cols-2">
+        <section>
+          <p className="mb-2 text-xs font-medium text-success">Pendapatan</p>
+          <ul className="grid gap-1.5">{(d.earnings ?? []).filter((x) => x.amount).map((x, i) => <li key={i} className="flex justify-between gap-3"><span>{x.name}</span><span className="money">{rupiah(x.amount)}</span></li>)}</ul>
+          <p className="mt-2 flex justify-between border-t pt-2 font-semibold"><span>Total pendapatan</span><span className="money">{rupiah(item.gross)}</span></p>
+        </section>
+        <section>
+          <p className="mb-2 text-xs font-medium text-destructive">Potongan</p>
+          <ul className="grid gap-1.5">{deductions.filter((x) => x.amount).map((x, i) => <li key={i} className="flex justify-between gap-3"><span>{x.name}</span><span className="money">{rupiah(x.amount)}</span></li>)}</ul>
+          <p className="mt-2 flex justify-between border-t pt-2 font-semibold"><span>Total potongan</span><span className="money">{rupiah(totalDed)}</span></p>
+        </section>
+      </div>
+      <div className="flex items-center justify-between rounded-lg bg-primary/[0.07] px-4 py-3">
+        <span className="font-medium">Diterima (THP)</span>
+        <span className="money text-xl font-semibold text-primary">{rupiah(item.thp)}</span>
+      </div>
+      {d.bpjs_company ? <p className="text-xs text-muted-foreground">Iuran BPJS ditanggung perusahaan: {rupiah(d.bpjs_company)} (tidak mengurangi gaji).</p> : null}
+    </div>
+  )
+}
+
+type MySlip = { id: number; period: string; kind: string; pay_date: string | null; gross: number; deductions: number; bpjs_employee: number; pph21: number; thp: number; details: Details }
+
+export function MyPayslips({ name, nik, department }: { name: string; nik: string; department: string | null }) {
+  const [rows, setRows] = useState<MySlip[] | null>(null)
+  const [error, setError] = useState('')
+  const [open, setOpen] = useState<MySlip | null>(null)
+  useEffect(() => { api<MySlip[]>('/api/hris/payslips').then(setRows).catch((e) => setError(errorMessage(e))) }, [])
+  return (
+    <div className="grid grid-cols-1 gap-6">
+      <PageHeader title="Slip gaji" description="Slip gaji dan THR yang sudah difinalkan HR. Data ini bersifat rahasia." />
+      {error && <Alert tone="danger">{error}</Alert>}
+      {!rows ? <Card><Skeleton rows={4} /></Card> : rows.length === 0 ? <Card><EmptyState icon={<Wallet />} title="Belum ada slip gaji" description="Slip akan muncul setelah payroll periode berjalan difinalkan." /></Card> : (
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          {rows.map((r) => (
+            <button key={r.id} onClick={() => setOpen(r)} className="group rounded-xl border bg-card p-5 text-left transition-colors hover:border-primary/40">
+              <div className="flex items-center justify-between"><span className="text-sm text-muted-foreground">{r.kind === 'thr' ? 'THR' : 'Gaji'} · {periodLabel(r.period)}</span><ChevronRight className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5" /></div>
+              <p className="money mt-2 text-2xl font-semibold">{rupiah(r.thp)}</p>
+              <p className="mt-1 text-xs text-muted-foreground">Bruto {rupiah(r.gross)}{r.pay_date ? ` · dibayar ${shortDate(r.pay_date)}` : ''}</p>
+            </button>
+          ))}
+        </div>
+      )}
+      <Modal open={open !== null} onClose={() => setOpen(null)} title="Slip gaji" size="lg" footer={<Button variant="secondary" icon={<Printer />} onClick={() => window.print()}>Cetak</Button>}>
+        {open && <Payslip name={name} nik={nik} department={department} period={open.period} kind={open.kind} item={open} />}
+      </Modal>
+    </div>
+  )
+}

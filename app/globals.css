@@ -186,3 +186,31 @@
   main { padding: 0 !important; }
   body { background: #fff; }
 }
+
+/* =========================================================
+   HRIS — sidebar navy, konten tetap memakai token yang sama
+   ========================================================= */
+.hris-side {
+  --side-bg: #0d2231;
+  --side-fg: #c9d6e1;
+  --side-muted: #7f95a8;
+  --side-hover: rgba(255, 255, 255, 0.06);
+  --side-active: rgba(30, 167, 220, 0.16);
+  --side-active-fg: #ffffff;
+  --side-border: rgba(255, 255, 255, 0.08);
+  background: var(--side-bg);
+  color: var(--side-fg);
+}
+[data-theme='dark'] .hris-side { --side-bg: #0a131b; --side-border: rgba(255, 255, 255, 0.06); }
+.hris-side .side-link { color: var(--side-fg); }
+.hris-side .side-link:hover { background: var(--side-hover); color: #fff; }
+.hris-side .side-link[aria-current='page'] { background: var(--side-active); color: var(--side-active-fg); box-shadow: inset 2px 0 0 #1ea7dc; }
+.hris-side .side-group { color: var(--side-muted); }
+.hris-side .side-sep { border-color: var(--side-border); }
+.hris-side nav { scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.14) transparent; }
+.money { font-variant-numeric: tabular-nums; }
+
+/* Slip gaji siap cetak */
+@media print {
+  .payslip { box-shadow: none !important; border: 0 !important; }
+}

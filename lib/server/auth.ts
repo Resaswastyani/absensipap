@@ -79,3 +79,17 @@ export async function requireAdminAttendee() {
   if (!canAttend(user)) redirect('/admin')
   return user
 }
+
+/** Area HRIS: semua pengguna yang login. */
+export async function requireHrisUser() {
+  const user = await getCurrentUser()
+  if (!user) redirect('/login')
+  return user
+}
+
+/** Halaman HRIS khusus HR/admin. */
+export async function requireHrisAdmin() {
+  const user = await requireHrisUser()
+  if (user.role !== 'admin') redirect('/hris')
+  return user
+}

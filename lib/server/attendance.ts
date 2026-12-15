@@ -33,7 +33,20 @@ export const ATTENDANCE_COLUMNS = `a.id, a.user_id, a.work_date, a.status, a.lat
   a.check_in_distance_m, a.check_out_distance_m, (a.check_in_photo IS NOT NULL) AS has_in_photo,
   (a.check_out_photo IS NOT NULL) AS has_out_photo, l.name AS location_name, a.note`
 
-export async function resolveShift(user: CurrentUser) {
+export async function resolveShift(user: CurrentUser, date = nowJakarta().date) {
+  // Jadwal khusus dari HRIS (tukar shift / roster) mengalahkan shift bawaan.
+  try {
+    const assigned = await queryOne<{ is_off: number; name: string | null; start_time: string | null; end_time: string | null; late_tolerance_minutes: number | null }>(
+      `SELECT a.is_off, s.name, s.start_time, s.end_time, s.late_tolerance_minutes
+         FROM shift_assignments a LEFT JOIN shifts s ON s.id = a.shift_id WHERE a.user_id = ? AND a.date = ?`,
+      [user.id, date],
+    )
+    if (assigned?.start_time && assigned.end_time && !assigned.is_off) {
+      return { name: assigned.name ?? 'Shift', start: assigned.start_time, end: assigned.end_time, tolerance: assigned.late_tolerance_minutes ?? 0 }
+    }
+  } catch {
+    /* tabel HRIS belum dimigrasi */
+  }
   if (user.shift_start && user.shift_end) {
     return { name: user.shift_name ?? 'Shift', start: user.shift_start, end: user.shift_end, tolerance: user.late_tolerance_minutes ?? 0 }
   }
