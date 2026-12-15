@@ -211,6 +211,8 @@ CREATE TABLE IF NOT EXISTS employee_salaries (
 -- Upah dasar BPJS bila berbeda dari gaji pokok + tunjangan tetap (mis. pegawai upah harian/jam)
 ALTER TABLE employee_salaries ADD COLUMN IF NOT EXISTS bpjs_kes_base DECIMAL(15,2) NULL;
 ALTER TABLE employee_salaries ADD COLUMN IF NOT EXISTS bpjs_tk_base DECIMAL(15,2) NULL;
+-- Ikut proses payroll bulanan (tetap muncul walau THP 0)
+ALTER TABLE employee_salaries ADD COLUMN IF NOT EXISTS in_payroll TINYINT(1) NOT NULL DEFAULT 1;
 
 -- Pendapatan / potongan tambahan per periode (sekali bayar)
 CREATE TABLE IF NOT EXISTS payroll_adjustments (

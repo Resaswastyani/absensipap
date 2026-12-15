@@ -51,7 +51,7 @@ function overtimePay(hours: number, holiday: boolean, hourly: number) {
   return mult * hourly
 }
 
-type Line = { name: string; amount: number; taxable?: boolean }
+type Line = { name: string; amount: number; taxable?: boolean; benefit?: boolean }
 type Comp = { code?: string; name: string; amount: number; kind?: 'pendapatan' | 'potongan'; taxable?: boolean }
 
 /** Hitung (ulang) payroll gaji untuk satu periode. Hanya boleh pada status draft. */
@@ -61,13 +61,13 @@ export async function computePayroll(period: string, kind: 'gaji' | 'thr', userI
   if (run && run.status !== 'draft') throw new ApiError(409, 'Payroll periode ini sudah final/terkunci.')
 
   // Ikut dihitung: punya struktur gaji, atau (gaji bulanan) punya pendapatan tambahan di periode ini
-  const employees = await query<{ id: number; name: string; base_salary: number | null; overtime_rate: number | null; components: unknown; bpjs_enabled: number | null; bpjs_kes_base: number | null; bpjs_tk_base: number | null; ptkp_status: string | null; join_date: string | null }>(
-    `SELECT u.id, u.name, s.base_salary, s.overtime_rate, s.components, s.bpjs_enabled, s.bpjs_kes_base, s.bpjs_tk_base, p.ptkp_status, p.join_date
+  const employees = await query<{ id: number; name: string; base_salary: number | null; overtime_rate: number | null; components: unknown; bpjs_enabled: number | null; in_payroll: number | null; bpjs_kes_base: number | null; bpjs_tk_base: number | null; ptkp_status: string | null; join_date: string | null }>(
+    `SELECT u.id, u.name, s.base_salary, s.overtime_rate, s.components, s.bpjs_enabled, s.in_payroll, s.bpjs_kes_base, s.bpjs_tk_base, p.ptkp_status, p.join_date
        FROM users u
        LEFT JOIN employee_salaries s ON s.user_id = u.id
        LEFT JOIN employee_profiles p ON p.user_id = u.id
       WHERE u.is_active = 1 AND (u.role = 'employee' OR u.can_attend = 1)
-        AND (s.user_id IS NOT NULL OR (? = 'gaji' AND EXISTS (SELECT 1 FROM payroll_adjustments a WHERE a.user_id = u.id AND a.period = ? AND a.kind = 'pendapatan')))
+        AND ((s.user_id IS NOT NULL AND (s.in_payroll = 1 OR s.base_salary > 0)) OR (? = 'gaji' AND EXISTS (SELECT 1 FROM payroll_adjustments a WHERE a.user_id = u.id AND a.period = ? AND a.kind = 'pendapatan')))
       ORDER BY u.name`,
     [kind, period],
   )
@@ -172,15 +172,19 @@ export async function computePayroll(period: string, kind: 'gaji' | 'thr', userI
         pph21 = Math.max(0, Math.round(progressiveTax(pkpOf(annual + taxableGross)) - progressiveTax(pkpOf(annual))))
       }
 
-      if (gross === 0 && bpjsEmp === 0) continue
+      // Pegawai hanya dari penyesuaian (bukan anggota payroll) dilewati bila nihil
+      if (gross === 0 && bpjsEmp === 0 && !e.in_payroll) continue
+      // Seperti Altius: bruto memuat iuran BPJS yang ditanggung perusahaan
+      if (bpjsCo > 0) earnings.push({ name: 'BPJS ditanggung perusahaan', amount: bpjsCo, taxable: false, benefit: true })
+      const grossAll = gross + bpjsCo
       const otherDeductions = deductions.reduce((t, x) => t + x.amount, 0)
       const thp = gross - otherDeductions - bpjsEmp - pph21
       const details = { earnings, deductions, bpjs: bpjsLines, bpjs_company: bpjsCo, pph21, window: { start, end } }
       await conn.execute(
         'INSERT INTO payroll_items (run_id, user_id, gross, deductions, bpjs_employee, bpjs_company, pph21, thp, details) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-        [runId, e.id, gross, otherDeductions, bpjsEmp, bpjsCo, pph21, thp, JSON.stringify(details)],
+        [runId, e.id, grossAll, otherDeductions, bpjsEmp, bpjsCo, pph21, thp, JSON.stringify(details)],
       )
-      totals.pegawai++; totals.gross += gross; totals.potongan += otherDeductions; totals.bpjs_pegawai += bpjsEmp
+      totals.pegawai++; totals.gross += grossAll; totals.potongan += otherDeductions; totals.bpjs_pegawai += bpjsEmp
       totals.bpjs_perusahaan += bpjsCo; totals.pph21 += pph21; totals.thp += thp
     }
     await conn.execute('UPDATE payroll_runs SET totals = ? WHERE id = ?', [JSON.stringify(totals), runId])

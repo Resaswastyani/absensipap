@@ -11,9 +11,10 @@ export const GET = route<P>(['admin'], async ({ params }) => {
   const run = await queryOne<{ totals: unknown }>('SELECT * FROM payroll_runs WHERE id = ?', [id])
   if (!run) throw new ApiError(404, 'Payroll tidak ditemukan.')
   const items = await query<{ details: unknown }>(
-    `SELECT i.id, i.user_id, u.name, u.nik, d.name AS department, i.gross, i.deductions, i.bpjs_employee, i.bpjs_company, i.pph21, i.thp, i.details
+    `SELECT i.id, i.user_id, u.name, COALESCE(JSON_UNQUOTE(JSON_EXTRACT(p.personal, '$.nip_altius')), u.nik) AS nik, d.name AS department, i.gross, i.deductions, i.bpjs_employee, i.bpjs_company, i.pph21, i.thp, i.details
        FROM payroll_items i JOIN users u ON u.id = i.user_id LEFT JOIN departments d ON d.id = u.department_id
-      WHERE i.run_id = ? ORDER BY u.name`,
+       LEFT JOIN employee_profiles p ON p.user_id = u.id
+      WHERE i.run_id = ? ORDER BY nik`,
     [id],
   )
   return ok({ run: { ...run, totals: parseJson(run.totals, null) }, items: items.map((i) => ({ ...i, details: parseJson(i.details, {}) })) })

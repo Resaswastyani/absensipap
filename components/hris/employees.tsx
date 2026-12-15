@@ -117,7 +117,7 @@ export function EmployeeDirectory() {
 type ProfileData = {
   user: { id: number; nik: string; name: string; email: string | null; phone: string | null; role: string; is_active: number; hris_only?: number; position: string | null; department_id: number | null; department: string | null; shift_id: number | null; shift_name: string | null }
   profile: (Record<string, unknown> & { personal: Record<string, unknown> }) | null
-  salary: { base_salary: number; overtime_rate: number | null; bpjs_enabled: boolean; bpjs_kes_base?: number | null; bpjs_tk_base?: number | null; components: Comp[] } | null
+  salary: { base_salary: number; overtime_rate: number | null; bpjs_enabled: boolean; in_payroll?: boolean; bpjs_kes_base?: number | null; bpjs_tk_base?: number | null; components: Comp[] } | null
   balance: { year: number; quota: number; used: number; adjustment: number; remaining: number }
   subordinates: { id: number; name: string; position: string | null }[]
   assets: { id: number; code: string; name: string; condition_status: string }[]
@@ -257,7 +257,7 @@ export function EmployeeProfile({ id, isAdmin, self = false }: { id: number | 'm
                 <Card title="Struktur gaji">
                   {!d.salary ? <EmptyState title="Gaji belum diatur" description="Klik Ubah data untuk mengisi gaji pokok dan tunjangan." /> : (
                     <div className="grid gap-4">
-                      <DL items={[['Gaji pokok', rupiah(d.salary.base_salary)], ['Upah lembur/jam', d.salary.overtime_rate ? rupiah(d.salary.overtime_rate) : 'Otomatis (1/173)'], ['BPJS', d.salary.bpjs_enabled ? (d.salary.bpjs_tk_base || d.salary.bpjs_kes_base ? `Diikutkan · upah dasar ${rupiah(Number(d.salary.bpjs_tk_base || d.salary.bpjs_kes_base))}` : 'Diikutkan') : 'Tidak']]} />
+                      <DL items={[['Gaji pokok', rupiah(d.salary.base_salary)], ['Payroll bulanan', d.salary.in_payroll === false ? 'Tidak ikut' : 'Ikut'], ['Upah lembur/jam', d.salary.overtime_rate ? rupiah(d.salary.overtime_rate) : 'Otomatis (1/173)'], ['BPJS', d.salary.bpjs_enabled ? (d.salary.bpjs_tk_base || d.salary.bpjs_kes_base ? `Diikutkan · upah dasar ${rupiah(Number(d.salary.bpjs_tk_base || d.salary.bpjs_kes_base))}` : 'Diikutkan') : 'Tidak']]} />
                       {d.salary.components.length > 0 && (
                         <ul className="divide-y rounded-lg border">{d.salary.components.map((c, i) => (
                           <li key={i} className="flex items-center justify-between px-3 py-2 text-sm"><span>{c.name}</span><span className={cn('money font-medium', c.kind === 'potongan' && 'text-destructive')}>{c.kind === 'potongan' ? '−' : ''}{rupiah(c.amount)}</span></li>
@@ -292,7 +292,7 @@ function ProfileEditor({ d, onCancel, onSaved }: { d: ProfileData; onCancel: () 
   const [personal, setPersonal] = useState<Record<string, string>>(Object.fromEntries(PERSONAL_FIELDS.map((f) => [f.name, p.personal?.[f.name] == null ? '' : String(p.personal[f.name])])))
   const [salary, setSalary] = useState({
     base_salary: d.salary ? String(d.salary.base_salary) : '', overtime_rate: d.salary?.overtime_rate ? String(d.salary.overtime_rate) : '',
-    bpjs_enabled: d.salary?.bpjs_enabled ?? true, bpjs_kes_base: d.salary?.bpjs_kes_base ? String(d.salary.bpjs_kes_base) : '', bpjs_tk_base: d.salary?.bpjs_tk_base ? String(d.salary.bpjs_tk_base) : '', components: d.salary?.components ?? [] as Comp[],
+    bpjs_enabled: d.salary?.bpjs_enabled ?? true, in_payroll: d.salary?.in_payroll ?? true, bpjs_kes_base: d.salary?.bpjs_kes_base ? String(d.salary.bpjs_kes_base) : '', bpjs_tk_base: d.salary?.bpjs_tk_base ? String(d.salary.bpjs_tk_base) : '', components: d.salary?.components ?? [] as Comp[],
   })
   const [section, setSection] = useState<'pekerjaan' | 'pribadi' | 'payroll'>('pekerjaan')
   const [busy, setBusy] = useState(false)
@@ -315,7 +315,7 @@ function ProfileEditor({ d, onCancel, onSaved }: { d: ProfileData; onCancel: () 
       profile,
       salary: salary.base_salary !== '' ? {
         base_salary: Number(salary.base_salary), overtime_rate: salary.overtime_rate ? Number(salary.overtime_rate) : null,
-        bpjs_enabled: salary.bpjs_enabled, bpjs_kes_base: salary.bpjs_kes_base ? Number(salary.bpjs_kes_base) : null, bpjs_tk_base: salary.bpjs_tk_base ? Number(salary.bpjs_tk_base) : null, components: salary.components.filter((c) => c.name && Number(c.amount) >= 0),
+        bpjs_enabled: salary.bpjs_enabled, in_payroll: salary.in_payroll, bpjs_kes_base: salary.bpjs_kes_base ? Number(salary.bpjs_kes_base) : null, bpjs_tk_base: salary.bpjs_tk_base ? Number(salary.bpjs_tk_base) : null, components: salary.components.filter((c) => c.name && Number(c.amount) >= 0),
       } : null,
     }
     try { await api(`/api/hris/employees/${d.user.id}`, { method: 'PUT', body }); toast('Data pegawai tersimpan.'); onSaved() } catch (err) { setError(errorMessage(err)) } finally { setBusy(false) }
@@ -387,6 +387,7 @@ function ProfileEditor({ d, onCancel, onSaved }: { d: ProfileData; onCancel: () 
                   <div className="relative"><span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-sm text-muted-foreground">Rp</span>
                     <Input id="sal-ot" inputMode="numeric" className="money pl-9" value={salary.overtime_rate ? Number(salary.overtime_rate).toLocaleString('id-ID') : ''} onChange={(e) => setSalary({ ...salary, overtime_rate: e.target.value.replace(/\D/g, '') })} /></div>
                 </Field>
+                <Field label="Ikut payroll bulanan" htmlFor="sal-inpay" hint="Tetap tampil di payroll walau gaji bulan itu nol."><div className="flex h-10 items-center"><Switch id="sal-inpay" checked={salary.in_payroll} onCheckedChange={(c: boolean) => setSalary({ ...salary, in_payroll: c })} /></div></Field>
                 <Field label="Ikut BPJS" htmlFor="sal-bpjs"><div className="flex h-10 items-center"><Switch id="sal-bpjs" checked={salary.bpjs_enabled} onCheckedChange={(c: boolean) => setSalary({ ...salary, bpjs_enabled: c })} /></div></Field>
                 {([['bpjs_kes_base', 'Upah dasar BPJS Kesehatan'], ['bpjs_tk_base', 'Upah dasar BPJS Ketenagakerjaan']] as const).map(([k, l]) => (
                   <Field key={k} label={l} htmlFor={`sal-${k}`} hint="Kosongkan keduanya untuk memakai gaji pokok + tunjangan tetap. Bila hanya satu diisi, program yang kosong tidak dipotong.">

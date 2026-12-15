@@ -88,13 +88,14 @@ const REPORTS: Record<string, Report> = {
   payroll: {
     title: 'Rekap Payroll',
     columns: [
-      { key: 'nik', label: 'NIP' }, { key: 'name', label: 'Nama' }, { key: 'department', label: 'Divisi' }, { key: 'gross', label: 'Bruto', kind: 'money' },
-      { key: 'deductions', label: 'Potongan', kind: 'money' }, { key: 'bpjs_employee', label: 'BPJS pegawai', kind: 'money' },
-      { key: 'bpjs_company', label: 'BPJS perusahaan', kind: 'money' }, { key: 'pph21', label: 'PPh21', kind: 'money' }, { key: 'thp', label: 'THP', kind: 'money' },
+      { key: 'nik', label: 'NIP' }, { key: 'name', label: 'Nama' }, { key: 'department', label: 'Divisi' }, { key: 'gross', label: 'Gaji Bruto', kind: 'money' },
+      { key: 'potongan', label: 'Potongan', kind: 'money' }, { key: 'bpjs_employee', label: 'BPJS pegawai', kind: 'money' },
+      { key: 'bpjs_company', label: 'BPJS perusahaan', kind: 'money' }, { key: 'pph21', label: 'PPh21', kind: 'money' }, { key: 'thp', label: 'Gaji Diterima', kind: 'money' },
     ],
-    sql: `SELECT u.nik, u.name, d.name AS department, i.gross, i.deductions, i.bpjs_employee, i.bpjs_company, i.pph21, i.thp
+    sql: `SELECT COALESCE(JSON_UNQUOTE(JSON_EXTRACT(p.personal, '$.nip_altius')), u.nik) AS nik, u.name, d.name AS department, i.gross, i.deductions + i.bpjs_employee AS potongan, i.bpjs_employee, i.bpjs_company, i.pph21, i.thp
           FROM payroll_items i JOIN payroll_runs r ON r.id = i.run_id JOIN users u ON u.id = i.user_id LEFT JOIN departments d ON d.id = u.department_id
-          WHERE r.period = ? AND r.kind = 'gaji' ORDER BY u.name`,
+          LEFT JOIN employee_profiles p ON p.user_id = u.id
+          WHERE r.period = ? AND r.kind = 'gaji' ORDER BY nik`,
     params: ({ month }) => [month],
   },
 }

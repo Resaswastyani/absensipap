@@ -40,9 +40,9 @@ export const GET = route<P>('any', async ({ user, params }) => {
   ])
   let salary = null
   if (isAdmin) {
-    const s = await queryOne<{ base_salary: number; overtime_rate: number | null; bpjs_enabled: number; bpjs_kes_base: number | null; bpjs_tk_base: number | null; components: unknown }>(
-      'SELECT base_salary, overtime_rate, bpjs_enabled, bpjs_kes_base, bpjs_tk_base, components FROM employee_salaries WHERE user_id = ?', [id])
-    salary = s ? { ...s, bpjs_enabled: Boolean(s.bpjs_enabled), components: parseJson(s.components, []) } : null
+    const s = await queryOne<{ base_salary: number; overtime_rate: number | null; bpjs_enabled: number; in_payroll: number; bpjs_kes_base: number | null; bpjs_tk_base: number | null; components: unknown }>(
+      'SELECT base_salary, overtime_rate, bpjs_enabled, in_payroll, bpjs_kes_base, bpjs_tk_base, components FROM employee_salaries WHERE user_id = ?', [id])
+    salary = s ? { ...s, bpjs_enabled: Boolean(s.bpjs_enabled), in_payroll: Boolean(s.in_payroll), components: parseJson(s.components, []) } : null
   }
   return ok({ user: u, profile: p ? { ...p, personal: parseJson(p.personal, {}) } : null, salary, balance, subordinates, assets, loans })
 })
@@ -82,10 +82,10 @@ export const PUT = route<P>(['admin'], async ({ req, user, ip, params }) => {
     if (b.salary) {
       const s = b.salary
       await conn.execute(
-        `INSERT INTO employee_salaries (user_id, base_salary, overtime_rate, bpjs_enabled, bpjs_kes_base, bpjs_tk_base, components) VALUES (?, ?, ?, ?, ?, ?, ?)
+        `INSERT INTO employee_salaries (user_id, base_salary, overtime_rate, bpjs_enabled, in_payroll, bpjs_kes_base, bpjs_tk_base, components) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
          ON DUPLICATE KEY UPDATE base_salary = VALUES(base_salary), overtime_rate = VALUES(overtime_rate),
-           bpjs_enabled = VALUES(bpjs_enabled), bpjs_kes_base = VALUES(bpjs_kes_base), bpjs_tk_base = VALUES(bpjs_tk_base), components = VALUES(components)`,
-        [id, s.base_salary, s.overtime_rate ?? null, s.bpjs_enabled ? 1 : 0, s.bpjs_kes_base || null, s.bpjs_tk_base || null, JSON.stringify(s.components)],
+           bpjs_enabled = VALUES(bpjs_enabled), in_payroll = VALUES(in_payroll), bpjs_kes_base = VALUES(bpjs_kes_base), bpjs_tk_base = VALUES(bpjs_tk_base), components = VALUES(components)`,
+        [id, s.base_salary, s.overtime_rate ?? null, s.bpjs_enabled ? 1 : 0, s.in_payroll ? 1 : 0, s.bpjs_kes_base || null, s.bpjs_tk_base || null, JSON.stringify(s.components)],
       )
     }
     await conn.commit()

@@ -13,7 +13,7 @@ import { periodLabel, ReqStatus, rupiah, thisMonth } from './ui'
 
 type Totals = { pegawai: number; gross: number; potongan: number; bpjs_pegawai: number; bpjs_perusahaan: number; pph21: number; thp: number }
 type Run = { id: number; period: string; kind: 'gaji' | 'thr' | 'bonus'; status: string; pay_date: string | null; totals: Totals | null; created_at: string; updated_at: string; created_by_name: string | null }
-type Line = { name: string; amount: number; taxable?: boolean }
+type Line = { name: string; amount: number; taxable?: boolean; benefit?: boolean }
 type Details = { earnings: Line[]; deductions: Line[]; bpjs: Line[]; bpjs_company: number; pph21: number; window?: { start: string; end: string } }
 type Item = { id: number; user_id: number; name: string; nik: string; department: string | null; gross: number; deductions: number; bpjs_employee: number; bpjs_company: number; pph21: number; thp: number; details: Details }
 
@@ -171,24 +171,24 @@ export function PayrollRunPage({ id }: { id: number }) {
         </>} />
       {t && (
         <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
-          {([['Pegawai', String(t.pegawai)], ['Bruto', rupiah(t.gross)], ['Potongan', rupiah(t.potongan)], ['BPJS pegawai', rupiah(t.bpjs_pegawai)], ['PPh21', rupiah(t.pph21)], ['Total THP', rupiah(t.thp)]] as const).map(([l, v], i) => (
+          {([['Pegawai', String(t.pegawai)], ['Gaji bruto', rupiah(t.gross)], ['Potongan', rupiah(Number(t.potongan) + Number(t.bpjs_pegawai))], ['BPJS perusahaan', rupiah(t.bpjs_perusahaan)], ['PPh21', rupiah(t.pph21)], ['Total diterima', rupiah(t.thp)]] as const).map(([l, v], i) => (
             <Card key={l} className={cn(i === 5 && 'border-primary/30 bg-primary/[0.04]')}><p className="text-xs text-muted-foreground">{l}</p><p className="money mt-1 text-lg font-semibold">{v}</p></Card>
           ))}
         </div>
       )}
       <Card flush>
-        {d.items.length === 0 ? <EmptyState title="Tidak ada pegawai dihitung" description="Pastikan gaji pokok pegawai sudah diisi." /> : (
+        {d.items.length === 0 ? <EmptyState title="Tidak ada pegawai dihitung" description="Pastikan struktur gaji pegawai sudah diisi dan ditandai ikut payroll bulanan." /> : (
           <table className="rtable">
-            <thead><tr><th>Pegawai</th><th>Bruto</th><th data-wide>Potongan</th><th data-wide>BPJS</th><th>PPh21</th><th>THP</th><th className="w-0" /></tr></thead>
+            <thead><tr><th data-wide>NIP</th><th>Nama</th><th>Gaji Bruto</th><th>Potongan</th><th>PPh21</th><th>Gaji Diterima</th><th className="w-0" /></tr></thead>
             <tbody>
               {d.items.map((i) => (
                 <tr key={i.id} className="cursor-pointer" onClick={() => setSlip(i)}>
+                  <td data-label="NIP" data-wide className="money text-muted-foreground">{i.nik}</td>
                   <td data-primary><span className="flex items-center gap-3"><Avatar name={i.name} size={32} /><span><span className="block font-medium">{i.name}</span><span className="sub">{i.department ?? i.nik}</span></span></span></td>
-                  <td data-label="Bruto" className="money">{rupiah(i.gross)}</td>
-                  <td data-label="Potongan" data-wide className="money">{rupiah(i.deductions)}</td>
-                  <td data-label="BPJS" data-wide className="money">{rupiah(i.bpjs_employee)}</td>
+                  <td data-label="Gaji Bruto" className="money">{rupiah(i.gross)}</td>
+                  <td data-label="Potongan" className="money">{rupiah(Number(i.deductions) + Number(i.bpjs_employee))}</td>
                   <td data-label="PPh21" className="money">{rupiah(i.pph21)}</td>
-                  <td data-label="THP" className="money font-semibold">{rupiah(i.thp)}</td>
+                  <td data-label="Gaji Diterima" className={cn('money font-semibold', Number(i.thp) < 0 && 'text-destructive')}>{rupiah(i.thp)}</td>
                   <td data-desktop><ChevronRight className="size-4 text-muted-foreground" /></td>
                 </tr>
               ))}
@@ -219,7 +219,8 @@ export function PayrollRunPage({ id }: { id: number }) {
 /* ------------------------------------------------------------------ */
 export function Payslip({ name, nik, department, period, kind, item }: { name: string; nik: string; department: string | null; period: string; kind: string; item: Pick<Item, 'gross' | 'thp' | 'pph21' | 'bpjs_employee' | 'deductions' | 'details'> }) {
   const d = item.details
-  const deductions: Line[] = [...(d.bpjs ?? []), ...(item.pph21 ? [{ name: 'PPh21', amount: item.pph21 }] : []), ...(d.deductions ?? [])]
+  const benefit = (d.earnings ?? []).find((x) => x.benefit)
+  const deductions: Line[] = [...(d.bpjs ?? []), ...(item.pph21 ? [{ name: 'PPh21', amount: item.pph21 }] : []), ...(d.deductions ?? []), ...(benefit ? [{ name: benefit.name, amount: benefit.amount }] : [])]
   const totalDed = deductions.reduce((t, x) => t + Number(x.amount), 0)
   return (
     <div className="payslip grid gap-5 text-sm">
@@ -250,7 +251,7 @@ export function Payslip({ name, nik, department, period, kind, item }: { name: s
         <span className="font-medium">Diterima (THP)</span>
         <span className="money text-xl font-semibold text-primary">{rupiah(item.thp)}</span>
       </div>
-      {d.bpjs_company ? <p className="text-xs text-muted-foreground">Iuran BPJS ditanggung perusahaan: {rupiah(d.bpjs_company)} (tidak mengurangi gaji).</p> : null}
+      {d.bpjs_company && !benefit ? <p className="text-xs text-muted-foreground">Iuran BPJS ditanggung perusahaan: {rupiah(d.bpjs_company)} (tidak mengurangi gaji).</p> : null}
     </div>
   )
 }
