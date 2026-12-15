@@ -14,7 +14,7 @@ import { DL, ReqStatus, rupiah, Toolbar } from './ui'
 import { optionsFor, useMeta, type Opt } from './use-meta'
 
 type Emp = {
-  id: number; nik: string; name: string; email: string | null; phone: string | null; is_active: number; position: string | null; department: string | null
+  id: number; nik: string; name: string; email: string | null; phone: string | null; is_active: number; hris_only?: number; position: string | null; department: string | null
   finger_id: string | null; gender: string | null; join_date: string | null; contract_end: string | null; branch: string | null; jabatan: string | null
   level: string | null; status_kerja: string | null; atasan: string | null; has_salary: number
 }
@@ -88,7 +88,7 @@ export function EmployeeDirectory() {
                       <Avatar name={r.name} size={36} />
                       <span className="min-w-0">
                         <Link href={`/hris/pegawai/${r.id}`} className="block font-medium hover:underline" onClick={(e) => e.stopPropagation()}>{r.name}</Link>
-                        <span className="sub">{r.nik}{r.department ? ` · ${r.department}` : ''}</span>
+                        <span className="sub">{r.nik}{r.department ? ` · ${r.department}` : ''}{r.hris_only ? ' · Khusus HRIS' : ''}</span>
                       </span>
                     </span>
                   </td>
@@ -115,7 +115,7 @@ export function EmployeeDirectory() {
 /* Profil pegawai                                                      */
 /* ------------------------------------------------------------------ */
 type ProfileData = {
-  user: { id: number; nik: string; name: string; email: string | null; phone: string | null; role: string; is_active: number; position: string | null; department_id: number | null; department: string | null; shift_id: number | null; shift_name: string | null }
+  user: { id: number; nik: string; name: string; email: string | null; phone: string | null; role: string; is_active: number; hris_only?: number; position: string | null; department_id: number | null; department: string | null; shift_id: number | null; shift_name: string | null }
   profile: (Record<string, unknown> & { personal: Record<string, unknown> }) | null
   salary: { base_salary: number; overtime_rate: number | null; bpjs_enabled: boolean; components: Comp[] } | null
   balance: { year: number; quota: number; used: number; adjustment: number; remaining: number }
@@ -189,6 +189,7 @@ export function EmployeeProfile({ id, isAdmin, self = false }: { id: number | 'm
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="text-xl font-semibold sm:text-2xl">{d.user.name}</h1>
               {!d.user.is_active && <Badge tone="danger">Nonaktif</Badge>}
+              {!!d.user.hris_only && <Badge tone="neutral">Khusus HRIS</Badge>}
               {typeof p.status_kerja === 'string' && <Badge tone="info">{p.status_kerja}</Badge>}
             </div>
             <p className="mt-1 text-sm text-muted-foreground">{[p.jabatan ?? d.user.position, d.user.department, p.branch_name].filter(Boolean).join(' · ') || '—'}</p>
@@ -287,6 +288,7 @@ function ProfileEditor({ d, onCancel, onSaved }: { d: ProfileData; onCancel: () 
     init[f.name] = v == null ? '' : String(v)
   }
   const [v, setV] = useState(init)
+  const [attend, setAttend] = useState(d.user.hris_only ? 'tidak' : 'ya')
   const [personal, setPersonal] = useState<Record<string, string>>(Object.fromEntries(PERSONAL_FIELDS.map((f) => [f.name, p.personal?.[f.name] == null ? '' : String(p.personal[f.name])])))
   const [salary, setSalary] = useState({
     base_salary: d.salary ? String(d.salary.base_salary) : '', overtime_rate: d.salary?.overtime_rate ? String(d.salary.overtime_rate) : '',
@@ -303,7 +305,11 @@ function ProfileEditor({ d, onCancel, onSaved }: { d: ProfileData; onCancel: () 
   const save = async (e: FormEvent) => {
     e.preventDefault()
     setBusy(true); setError('')
-    const profile: Record<string, unknown> = { name: v.name, email: v.email, phone: v.phone, personal: Object.fromEntries(Object.entries(personal).filter(([, x]) => x !== '')) }
+    // Pertahankan kunci data diri lain (mis. dari impor Altius) yang tidak ada di formulir
+    const known = new Set(PERSONAL_FIELDS.map((f) => f.name))
+    const extra = Object.fromEntries(Object.entries(p.personal ?? {}).filter(([k, x]) => !known.has(k) && x != null))
+    const profile: Record<string, unknown> = { name: v.name, email: v.email, phone: v.phone, personal: { ...extra, ...Object.fromEntries(Object.entries(personal).filter(([, x]) => x !== '')) } }
+    if (d.user.role === 'employee') profile.ikut_absensi = attend === 'ya'
     for (const f of P_FIELDS) profile[f.name] = v[f.name] === '' ? null : v[f.name]
     const body = {
       profile,
@@ -342,6 +348,11 @@ function ProfileEditor({ d, onCancel, onSaved }: { d: ProfileData; onCancel: () 
                 <Field label="Email" htmlFor="pe-email"><Input id="pe-email" type="email" value={v.email} onChange={(e) => setV({ ...v, email: e.target.value })} /></Field>
                 <Field label="Telepon" htmlFor="pe-phone"><Input id="pe-phone" value={v.phone} onChange={(e) => setV({ ...v, phone: e.target.value })} /></Field>
                 {P_FIELDS.filter((f) => f.section === 'pekerjaan').map((f) => <Field key={f.name} label={f.label} htmlFor={`pe-${f.name}`}>{input(f)}</Field>)}
+                {d.user.role === 'employee' && (
+                  <Field label="Ikut absensi aplikasi" htmlFor="pe-attend" hint={attend === 'ya' ? 'Muncul di dashboard absensi. Atur kata sandi lewat menu Karyawan di aplikasi Absensi.' : 'Hanya tercatat di HRIS; tidak bisa login dan tidak dihitung di absensi.'}>
+                    <NativeSelect id="pe-attend" value={attend} onChange={(e) => setAttend(e.target.value)}><option value="ya">Ya, ikut absensi</option><option value="tidak">Tidak, khusus HRIS</option></NativeSelect>
+                  </Field>
+                )}
               </>
             )}
             {section === 'pribadi' && (

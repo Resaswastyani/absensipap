@@ -15,7 +15,7 @@ export const GET = route(['admin'], async ({ req }) => {
     const v = Number(sp.get(param)); if (v) { where.push(`${col} = ?`); vals.push(v) }
   }
   const rows = await query(
-    `SELECT u.id, u.nik, u.name, u.email, u.phone, u.role, u.is_active, u.position, d.name AS department,
+    `SELECT u.id, u.nik, u.name, u.email, u.phone, u.role, u.is_active, u.hris_only, u.position, d.name AS department,
             p.finger_id, p.gender, p.join_date, p.contract_end, p.resign_date, p.birth_date,
             b.name AS branch, j.name AS jabatan, lv.name AS level, sk.name AS status_kerja, a.name AS atasan,
             (s.user_id IS NOT NULL AND s.base_salary > 0) AS has_salary

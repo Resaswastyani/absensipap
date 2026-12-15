@@ -12,6 +12,7 @@ export const profileSchema = z.object({
   phone: z.string().trim().max(30).regex(/^[0-9+\-\s]*$/, 'Nomor telepon tidak valid.').optional().nullable().transform((v) => v || null),
   department_id: optId,
   shift_id: optId,
+  ikut_absensi: z.boolean().optional(),
   // profil HR
   finger_id: optStr(30), gender: z.enum(['L', 'P']).optional().nullable().or(z.literal('')).transform((v) => v || null),
   birth_place: optStr(80), birth_date: optDate, marital_status: optStr(30), ptkp_status: optStr(10),

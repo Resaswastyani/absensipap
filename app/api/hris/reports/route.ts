@@ -23,7 +23,7 @@ const REPORTS: Record<string, Report> = {
             SUM(a.status = 'izin') AS izin, SUM(a.status = 'sakit') AS sakit, SUM(a.status = 'cuti') AS cuti, SUM(a.status = 'alpha') AS alpha
           FROM users u LEFT JOIN departments d ON d.id = u.department_id
           LEFT JOIN attendance a ON a.user_id = u.id AND a.work_date BETWEEN ? AND ?
-          WHERE u.is_active = 1 AND (u.role = 'employee' OR u.can_attend = 1) GROUP BY u.id ORDER BY u.name`,
+          WHERE u.is_active = 1 AND u.hris_only = 0 AND (u.role = 'employee' OR u.can_attend = 1) GROUP BY u.id ORDER BY u.name`,
     params: ({ start, end }) => [start, end],
   },
   cuti_izin: {

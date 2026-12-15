@@ -12,7 +12,7 @@ export const GET = route(['admin'], async ({ req }) => {
   const q = `%${(sp.get('q') ?? '').trim().slice(0, 60)}%`
   const role = sp.get('role')
   const status = sp.get('status')
-  const where = ['(u.name LIKE ? OR u.nik LIKE ? OR COALESCE(u.email, \'\') LIKE ? OR COALESCE(u.position, \'\') LIKE ?)']
+  const where = ['u.hris_only = 0', '(u.name LIKE ? OR u.nik LIKE ? OR COALESCE(u.email, \'\') LIKE ? OR COALESCE(u.position, \'\') LIKE ?)']
   const params: (string | number)[] = [q, q, q, q]
   if (role === 'admin' || role === 'employee') { where.push('u.role = ?'); params.push(role) }
   if (status === 'active') where.push('u.is_active = 1')

@@ -36,15 +36,15 @@ export const POST = publicRoute(async (req) => {
     throw new ApiError(429, 'Terlalu banyak percobaan login. Coba lagi dalam 15 menit.')
   }
 
-  const user = await queryOne<{ id: number; role: 'admin' | 'employee'; password_hash: string; is_active: number; token_version: number; must_change_password: number }>(
-    'SELECT id, role, password_hash, is_active, token_version, must_change_password FROM users WHERE email = ? LIMIT 1',
+  const user = await queryOne<{ id: number; role: 'admin' | 'employee'; password_hash: string; is_active: number; hris_only: number; token_version: number; must_change_password: number }>(
+    'SELECT id, role, password_hash, is_active, hris_only, token_version, must_change_password FROM users WHERE email = ? LIMIT 1',
     [id],
   )
   const valid = await bcrypt.compare(password, user?.password_hash ?? DUMMY_HASH)
 
-  if (!user || !valid || !user.is_active) {
+  if (!user || !valid || !user.is_active || user.hris_only) {
     await execute('INSERT INTO login_attempts (identifier, ip, success) VALUES (?, ?, 0)', [id, ip])
-    throw new ApiError(401, user && valid && !user.is_active ? 'Akun Anda dinonaktifkan. Hubungi HR.' : 'Email atau kata sandi salah.')
+    throw new ApiError(401, user && valid && (!user.is_active || user.hris_only) ? 'Akun Anda dinonaktifkan. Hubungi HR.' : 'Email atau kata sandi salah.')
   }
 
   await execute('INSERT INTO login_attempts (identifier, ip, success) VALUES (?, ?, 1)', [id, ip])

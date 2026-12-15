@@ -14,7 +14,7 @@ export const GET = route<P>('any', async ({ user, params }) => {
   const isAdmin = user.role === 'admin'
   if (!isAdmin && id !== user.id) throw new ApiError(403, 'Anda tidak memiliki akses.')
   const u = await queryOne<Record<string, unknown>>(
-    `SELECT u.id, u.nik, u.name, u.email, u.phone, u.role, u.is_active, u.position, u.department_id, d.name AS department,
+    `SELECT u.id, u.nik, u.name, u.email, u.phone, u.role, u.is_active, u.hris_only, u.position, u.department_id, d.name AS department,
             u.shift_id, s.name AS shift_name, u.created_at
        FROM users u LEFT JOIN departments d ON d.id = u.department_id LEFT JOIN shifts s ON s.id = u.shift_id WHERE u.id = ?`,
     [id],
@@ -54,7 +54,7 @@ export const PUT = route<P>(['admin'], async ({ req, user, ip, params }) => {
   const b = await parseBody(req, putSchema)
   const p = b.profile
   if (p.atasan_id === id) throw new ApiError(422, 'Atasan tidak boleh diri sendiri.')
-  const exists = await queryOne('SELECT id FROM users WHERE id = ?', [id])
+  const exists = await queryOne<{ id: number; role: string }>('SELECT id, role FROM users WHERE id = ?', [id])
   if (!exists) throw new ApiError(404, 'Pegawai tidak ditemukan.')
 
   const conn = await pool.getConnection()
@@ -70,6 +70,9 @@ export const PUT = route<P>(['admin'], async ({ req, user, ip, params }) => {
       `UPDATE users SET name = ?, email = ?, phone = ?, department_id = ?, shift_id = ?, position = COALESCE(?, position) WHERE id = ?`,
       [p.name, p.email, p.phone, p.department_id, p.shift_id, position, id],
     )
+    if (p.ikut_absensi !== undefined && exists.role === 'employee') {
+      await conn.execute('UPDATE users SET hris_only = ? WHERE id = ?', [p.ikut_absensi ? 0 : 1, id])
+    }
     const vals = PROFILE_COLUMNS.map((c) => p[c] ?? null)
     await conn.execute(
       `INSERT INTO employee_profiles (user_id, ${PROFILE_COLUMNS.join(', ')}, personal) VALUES (?, ${PROFILE_COLUMNS.map(() => '?').join(', ')}, ?)

@@ -171,6 +171,9 @@ CREATE TABLE IF NOT EXISTS shift_assignments (
   CONSTRAINT fk_sa_shift FOREIGN KEY (shift_id) REFERENCES shifts(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- Pegawai yang hanya tercatat di HRIS (tidak ikut absensi aplikasi & tidak bisa login)
+ALTER TABLE users ADD COLUMN IF NOT EXISTS hris_only TINYINT(1) NOT NULL DEFAULT 0;
+
 ALTER TABLE shifts ADD COLUMN IF NOT EXISTS break_start TIME NULL;
 ALTER TABLE shifts ADD COLUMN IF NOT EXISTS break_end TIME NULL;
 ALTER TABLE shifts ADD COLUMN IF NOT EXISTS is_off TINYINT(1) NOT NULL DEFAULT 0;
