@@ -1,81 +1,162 @@
 import 'server-only'
 import { deflateRawSync } from 'node:zlib'
 
-/** Penulis .xlsx minimal (satu sheet) tanpa dependensi: angka tetap angka, format Rupiah, judul tebal, baris judul dibekukan. */
-export type XlsxCol = { label: string; kind?: 'number' | 'money' | 'date' | 'text'; width?: number }
+/**
+ * Penulis .xlsx minimal tanpa dependensi: beberapa sheet, angka tetap angka, format Rupiah,
+ * gaya judul/kop, sel gabungan, baris judul dibekukan, dan pengaturan cetak.
+ */
 
-const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!)
-  // buang karakter kontrol yang tidak valid di XML
-  .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '')
-
-const colName = (i: number) => { let s = ''; for (i++; i > 0; i = Math.floor((i - 1) / 26)) s = String.fromCharCode(65 + ((i - 1) % 26)) + s; return s }
-
-/** Tanggal 'YYYY-MM-DD' → nomor seri Excel. */
-function excelDate(v: string) {
-  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(v)
-  if (!m) return null
-  return (Date.UTC(+m[1], +m[2] - 1, +m[3]) - Date.UTC(1899, 11, 30)) / 86400000
+/** Indeks gaya (lihat STYLES). */
+export const S = {
+  text: 0, head: 1, number: 2, money: 3, date: 4, title: 5,
+  bold: 6, boldMoney: 7, section: 8, thpLabel: 9, thpMoney: 10, muted: 11, plain: 12, badge: 13, sectionRight: 14, label: 15,
+} as const
+export type Cell = { v: string | number | null; s?: number } | null
+export type Sheet = {
+  name: string
+  widths: number[]
+  rows: Cell[][]
+  merges?: string[]
+  freezeRow?: number
+  autoFilter?: string
+  print?: boolean
 }
 
-export function buildXlsx(sheetName: string, title: string, cols: XlsxCol[], rows: unknown[][]): Buffer {
-  // Gaya: 0 biasa, 1 judul kolom, 2 angka, 3 Rupiah, 4 tanggal, 5 judul laporan
-  const styles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+const STYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
 <numFmts count="2"><numFmt numFmtId="164" formatCode="&quot;Rp&quot;\\ #,##0;[Red]\\-&quot;Rp&quot;\\ #,##0"/><numFmt numFmtId="165" formatCode="dd/mm/yyyy"/></numFmts>
-<fonts count="3"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font><font><b/><sz val="14"/><name val="Calibri"/></font></fonts>
-<fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF0D2231"/><bgColor indexed="64"/></patternFill></fill></fills>
-<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left/><right/><top/><bottom style="thin"><color rgb="FFD9DEE5"/></bottom><diagonal/></border></borders>
+<fonts count="7">
+<font><sz val="11"/><name val="Calibri"/></font>
+<font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font>
+<font><b/><sz val="14"/><color rgb="FF0D2231"/><name val="Calibri"/></font>
+<font><b/><sz val="11"/><name val="Calibri"/></font>
+<font><b/><sz val="13"/><color rgb="FF0A85B8"/><name val="Calibri"/></font>
+<font><sz val="9"/><color rgb="FF64707D"/><name val="Calibri"/></font>
+<font><b/><sz val="9"/><color rgb="FF64707D"/><name val="Calibri"/></font>
+</fonts>
+<fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>
+<fill><patternFill patternType="solid"><fgColor rgb="FF0D2231"/><bgColor indexed="64"/></patternFill></fill>
+<fill><patternFill patternType="solid"><fgColor rgb="FFE6F3FA"/><bgColor indexed="64"/></patternFill></fill></fills>
+<borders count="3"><border><left/><right/><top/><bottom/><diagonal/></border>
+<border><left/><right/><top/><bottom style="thin"><color rgb="FFD9DEE5"/></bottom><diagonal/></border>
+<border><left/><right/><top style="thin"><color rgb="FF0D2231"/></top><bottom/><diagonal/></border></borders>
 <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
-<cellXfs count="6">
+<cellXfs count="16">
 <xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1"/>
 <xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment vertical="center"/></xf>
 <xf numFmtId="3" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1"/>
 <xf numFmtId="164" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1"/>
 <xf numFmtId="165" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1"/>
 <xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/>
+<xf numFmtId="0" fontId="3" fillId="0" borderId="2" xfId="0" applyFont="1" applyBorder="1"/>
+<xf numFmtId="164" fontId="3" fillId="0" borderId="2" xfId="0" applyNumberFormat="1" applyFont="1" applyBorder="1"/>
+<xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/>
+<xf numFmtId="0" fontId="3" fillId="3" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment vertical="center"/></xf>
+<xf numFmtId="164" fontId="4" fillId="3" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyAlignment="1"><alignment vertical="center"/></xf>
+<xf numFmtId="0" fontId="5" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment wrapText="1" vertical="top"/></xf>
+<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
+<xf numFmtId="0" fontId="6" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment horizontal="right"/></xf>
+<xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment horizontal="right"/></xf>
+<xf numFmtId="0" fontId="5" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment vertical="center"/></xf>
 </cellXfs></styleSheet>`
 
-  const cell = (r: number, c: number, v: unknown, kind?: XlsxCol['kind']) => {
-    const ref = `${colName(c)}${r}`
-    if (v == null || v === '') return `<c r="${ref}" s="0"/>`
-    if ((kind === 'number' || kind === 'money') && v !== '' && !Number.isNaN(Number(v))) return `<c r="${ref}" s="${kind === 'money' ? 3 : 2}"><v>${Number(v)}</v></c>`
-    if (kind === 'date') { const d = excelDate(String(v)); if (d != null) return `<c r="${ref}" s="4"><v>${d}</v></c>` }
-    return `<c r="${ref}" s="0" t="inlineStr"><is><t xml:space="preserve">${esc(String(v))}</t></is></c>`
-  }
+const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!)
+  .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '') // karakter kontrol tidak valid di XML
 
-  // Lebar kolom otomatis dari isi (dibatasi)
+export const colName = (i: number) => { let s = ''; for (i++; i > 0; i = Math.floor((i - 1) / 26)) s = String.fromCharCode(65 + ((i - 1) % 26)) + s; return s }
+
+/** Tanggal 'YYYY-MM-DD' → nomor seri Excel. */
+export function excelDate(v: string) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(v)
+  if (!m) return null
+  return (Date.UTC(+m[1], +m[2] - 1, +m[3]) - Date.UTC(1899, 11, 30)) / 86400000
+}
+
+function sheetXml(sh: Sheet) {
+  const rows = sh.rows.map((r, ri) => {
+    const cells = r.map((c, ci) => {
+      if (!c) return ''
+      const ref = `${colName(ci)}${ri + 1}`
+      const s = c.s ?? S.text
+      if (c.v == null || c.v === '') return `<c r="${ref}" s="${s}"/>`
+      if (typeof c.v === 'number') return `<c r="${ref}" s="${s}"><v>${c.v}</v></c>`
+      return `<c r="${ref}" s="${s}" t="inlineStr"><is><t xml:space="preserve">${esc(c.v)}</t></is></c>`
+    }).join('')
+    return `<row r="${ri + 1}">${cells}</row>`
+  }).join('\n')
+  const pane = sh.freezeRow ? `<pane ySplit="${sh.freezeRow}" topLeftCell="A${sh.freezeRow + 1}" activePane="bottomLeft" state="frozen"/>` : ''
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+${sh.print ? '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>' : ''}
+<sheetViews><sheetView workbookViewId="0"${sh.print ? ' showGridLines="0"' : ''}>${pane}</sheetView></sheetViews>
+<cols>${sh.widths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('')}</cols>
+<sheetData>
+${rows}
+</sheetData>
+${sh.autoFilter ? `<autoFilter ref="${sh.autoFilter}"/>` : ''}
+${sh.merges?.length ? `<mergeCells count="${sh.merges.length}">${sh.merges.map((m) => `<mergeCell ref="${m}"/>`).join('')}</mergeCells>` : ''}
+${sh.print ? '<pageMargins left="0.6" right="0.6" top="0.6" bottom="0.6" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="portrait" fitToWidth="1" fitToHeight="0"/><ignoredErrors><ignoredError sqref="A1:Z500" numberStoredAsText="1"/></ignoredErrors>' : ''}
+</worksheet>`
+}
+
+/** Nama sheet unik & valid (maks 31 karakter, tanpa karakter terlarang). */
+function sheetNames(names: string[]) {
+  const used = new Set<string>()
+  return names.map((n) => {
+    const base = n.replace(/[\\/?*[\]:']/g, ' ').trim().slice(0, 31) || 'Sheet'
+    let name = base; let i = 2
+    while (used.has(name.toLowerCase())) { const suf = ` (${i++})`; name = base.slice(0, 31 - suf.length) + suf }
+    used.add(name.toLowerCase())
+    return name
+  })
+}
+
+export function buildWorkbook(sheets: Sheet[]): Buffer {
+  const names = sheetNames(sheets.map((s) => s.name))
+  const filterNames = sheets.map((s, i) => s.autoFilter
+    ? `<definedName name="_xlnm._FilterDatabase" localSheetId="${i}" hidden="1">'${esc(names[i])}'!${s.autoFilter.replace(/([A-Z]+)(\d+)/g, '$$$1$$$2')}</definedName>` : '').join('')
+  const files: [string, string][] = [
+    ['[Content_Types].xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>${sheets.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`],
+    ['_rels/.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
+    ['xl/workbook.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${names.map((n, i) => `<sheet name="${esc(n)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets>${filterNames ? `<definedNames>${filterNames}</definedNames>` : ''}</workbook>`],
+    ['xl/_rels/workbook.xml.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${sheets.map((_, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('')}<Relationship Id="rId${sheets.length + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`],
+    ['xl/styles.xml', STYLES],
+    ...sheets.map((s, i) => [`xl/worksheets/sheet${i + 1}.xml`, sheetXml(s)] as [string, string]),
+  ]
+  return zip(files.map(([n, s]) => [n, Buffer.from(s, 'utf8')]))
+}
+
+/* ---------- Tabel laporan (satu sheet) ---------- */
+export type XlsxCol = { label: string; kind?: 'number' | 'money' | 'date' | 'text'; width?: number }
+
+export function buildXlsx(sheetName: string, title: string, cols: XlsxCol[], rows: unknown[][]): Buffer {
+  const head = 3 // baris 1 judul, baris 2 kosong, baris 3 judul kolom
+  const val = (v: unknown, kind?: XlsxCol['kind']): Cell => {
+    if (v == null || v === '') return { v: null }
+    if ((kind === 'number' || kind === 'money') && !Number.isNaN(Number(v))) return { v: Number(v), s: kind === 'money' ? S.money : S.number }
+    if (kind === 'date') { const d = excelDate(String(v)); if (d != null) return { v: d, s: S.date } }
+    return { v: String(v) }
+  }
   const widths = cols.map((c, i) => c.width ?? Math.min(48, Math.max(c.label.length + 2, ...rows.slice(0, 500).map((r) => {
     const v = r[i]; if (v == null) return 4
     return (c.kind === 'money' ? `Rp ${Math.round(Number(v)).toLocaleString('id-ID')}` : String(v)).length + 2
   }), c.kind === 'date' ? 12 : 6)))
-
-  const head = 3 // baris 1 judul, baris 2 kosong, baris 3 judul kolom
-  const sheet = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
-<sheetViews><sheetView workbookViewId="0"><pane ySplit="${head}" topLeftCell="A${head + 1}" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>
-<cols>${widths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('')}</cols>
-<sheetData>
-<row r="1"><c r="A1" s="5" t="inlineStr"><is><t>${esc(title)}</t></is></c></row>
-<row r="${head}" ht="20" customHeight="1">${cols.map((c, i) => `<c r="${colName(i)}${head}" s="1" t="inlineStr"><is><t>${esc(c.label)}</t></is></c>`).join('')}</row>
-${rows.map((r, ri) => `<row r="${ri + head + 1}">${cols.map((c, ci) => cell(ri + head + 1, ci, r[ci], c.kind)).join('')}</row>`).join('\n')}
-</sheetData>
-${rows.length ? `<autoFilter ref="A${head}:${colName(cols.length - 1)}${rows.length + head}"/>` : ''}
-</worksheet>`
-
-  const safeName = esc(sheetName.replace(/[\\/?*[\]:]/g, ' ').slice(0, 31) || 'Sheet1')
-  const files: [string, string][] = [
-    ['[Content_Types].xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`],
-    ['_rels/.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
-    ['xl/workbook.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="${safeName}" sheetId="1" r:id="rId1"/></sheets>${rows.length ? `<definedNames><definedName name="_xlnm._FilterDatabase" localSheetId="0" hidden="1">'${safeName.replace(/'/g, "''")}'!$A$${head}:$${colName(cols.length - 1)}$${rows.length + head}</definedName></definedNames>` : ''}</workbook>`],
-    ['xl/_rels/workbook.xml.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`],
-    ['xl/styles.xml', styles],
-    ['xl/worksheets/sheet1.xml', sheet],
-  ]
-  return zip(files.map(([n, s]) => [n, Buffer.from(s, 'utf8')]))
+  return buildWorkbook([{
+    name: sheetName,
+    widths,
+    freezeRow: head,
+    rows: [
+      [{ v: title, s: S.title }],
+      [],
+      cols.map((c) => ({ v: c.label, s: S.head })),
+      ...rows.map((r) => cols.map((c, i) => val(r[i], c.kind))),
+    ],
+    autoFilter: rows.length ? `A${head}:${colName(cols.length - 1)}${rows.length + head}` : undefined,
+  }])
 }
 
 /* ---------- ZIP (deflate) minimal ---------- */

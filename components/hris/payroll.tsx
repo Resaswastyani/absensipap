@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
-import { ArrowLeft, Calculator, ChevronRight, Download, FileSpreadsheet, Landmark, Lock, MinusCircle, Printer, RotateCcw, ShieldCheck, Trash2, Users, Wallet } from 'lucide-react'
+import { ArrowLeft, Calculator, ChevronRight, Download, FileSpreadsheet, Landmark, Lock, MinusCircle, Printer, ReceiptText, RotateCcw, ShieldCheck, Trash2, Users, Wallet } from 'lucide-react'
 import { api, errorMessage } from '@/lib/client'
 import { dateTime, shortDate } from '@/lib/format'
 import { cn } from '@/lib/utils'
@@ -163,6 +163,7 @@ export function PayrollRunPage({ id }: { id: number }) {
       <PageHeader title={`${KIND[d.run.kind]} · ${periodLabel(d.run.period)}`}
         description={<span className="inline-flex flex-wrap items-center gap-2"><ReqStatus status={d.run.status} />{d.items[0]?.details.window && <span>Rentang absensi {shortDate(d.items[0].details.window.start)} – {shortDate(d.items[0].details.window.end)}</span>}</span>}
         actions={<>
+          {d.items.length > 0 && <Button variant="secondary" icon={<ReceiptText />} onClick={() => { window.location.href = `/api/hris/payslips/xlsx?run=${d.run.id}` }}>Semua slip</Button>}
           {d.run.kind === 'gaji' && <>
             <Button variant="secondary" icon={<FileSpreadsheet />} onClick={() => exportAs('xlsx')}>Excel</Button>
             <Button variant="secondary" icon={<Download />} onClick={() => exportAs('csv')}>CSV</Button>
@@ -230,7 +231,10 @@ export function PayrollRunPage({ id }: { id: number }) {
         )}
       </Card>
       <Modal open={slip !== null} onClose={() => setSlip(null)} title="Slip gaji" size="lg"
-        footer={<Button variant="secondary" icon={<Printer />} onClick={() => window.print()}>Cetak</Button>}>
+        footer={<>
+          {slip && <Button variant="secondary" icon={<FileSpreadsheet />} onClick={() => { window.location.href = `/api/hris/payslips/xlsx?item=${slip.id}` }}>Excel</Button>}
+          <Button variant="secondary" icon={<Printer />} onClick={() => window.print()}>Cetak</Button>
+        </>}>
         {slip && <Payslip name={slip.name} nik={slip.nik} department={slip.department} period={d.run.period} kind={d.run.kind} item={slip} />}
       </Modal>
       <ConfirmDialog open={confirm !== null} tone={confirm === 'hapus' ? 'danger' : 'primary'}
@@ -311,7 +315,10 @@ export function MyPayslips({ name, nik, department }: { name: string; nik: strin
           ))}
         </div>
       )}
-      <Modal open={open !== null} onClose={() => setOpen(null)} title="Slip gaji" size="lg" footer={<Button variant="secondary" icon={<Printer />} onClick={() => window.print()}>Cetak</Button>}>
+      <Modal open={open !== null} onClose={() => setOpen(null)} title="Slip gaji" size="lg" footer={<>
+        {open && <Button variant="secondary" icon={<FileSpreadsheet />} onClick={() => { window.location.href = `/api/hris/payslips/xlsx?item=${open.id}` }}>Unduh Excel</Button>}
+        <Button variant="secondary" icon={<Printer />} onClick={() => window.print()}>Cetak</Button>
+      </>}>
         {open && <Payslip name={name} nik={nik} department={department} period={open.period} kind={open.kind} item={open} />}
       </Modal>
     </div>
