@@ -201,13 +201,13 @@ export function HrisShell({ user, children }: { user: HrisUser; children: ReactN
               </Link>
               <span className="mx-1 hidden h-7 w-px shrink-0 bg-border sm:block md:mx-2" aria-hidden />
               <nav aria-label="Lokasi" className="flex min-w-0 items-center gap-1.5 text-sm">
-                <span className="hidden text-muted-foreground sm:inline">HRIS</span>
-                <ChevronRight className="hidden size-3.5 shrink-0 text-muted-foreground/60 sm:block" />
+                <span className="hidden text-muted-foreground xl:inline">HRIS</span>
+                <ChevronRight className="hidden size-3.5 shrink-0 text-muted-foreground/60 xl:block" />
                 {groupOfCurrent && <>
-                  <span className="hidden truncate text-muted-foreground md:inline">{groupOfCurrent.label}</span>
-                  <ChevronRight className="hidden size-3.5 shrink-0 text-muted-foreground/60 md:block" />
+                  <span className="hidden truncate text-muted-foreground xl:inline">{groupOfCurrent.label}</span>
+                  <ChevronRight className="hidden size-3.5 shrink-0 text-muted-foreground/60 xl:block" />
                 </>}
-                <span className="truncate font-semibold sm:font-medium">{current?.label ?? 'PAP People'}</span>
+                <span className="truncate font-semibold xl:font-medium">{current?.label ?? 'PAP People'}</span>
               </nav>
               <div className="ml-auto flex shrink-0 items-center gap-1.5">
                 <Link href={backHref} className="hidden h-9 items-center gap-2 rounded-lg border px-3 text-sm font-medium transition-colors hover:bg-accent md:inline-flex">
