@@ -111,7 +111,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
                     <tr key={i} className={`border-b border-[#e3e8ee] ${i % 2 ? 'bg-[#f5f7fa]/80' : ''}`}>
                       <td className="px-2 py-1.5 text-center text-[#64707d] tabular-nums">{i + 1}</td>
                       {cols.map((c) => (
-                        <td key={c.key} className={`px-2 py-1.5 align-top ${isNum(c) ? 'text-right tabular-nums whitespace-nowrap' : c.kind === 'date' ? 'text-center whitespace-nowrap tabular-nums' : ''}`}>{fmt(r[c.key], c)}</td>
+                        <td key={c.key} className={`px-2 py-1.5 align-top ${isNum(c) ? 'text-right tabular-nums whitespace-nowrap' : c.kind === 'date' ? 'text-center whitespace-nowrap tabular-nums' : 'max-sm:whitespace-nowrap print:whitespace-normal'}`}>{fmt(r[c.key], c)}</td>
                       ))}
                     </tr>
                   ))}
