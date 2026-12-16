@@ -7,7 +7,9 @@ import { monthRange, nowJakarta } from '@/lib/server/time'
 import { buildXlsx } from '@/lib/server/xlsx'
 
 type Col = { key: string; label: string; kind?: 'number' | 'money' | 'date' }
-type Report = { title: string; columns: Col[]; sql: string; params: (m: { start: string; end: string; month: string }) => (string | number)[] }
+type Report = { title: string; columns: Col[]; sql: string; params: (m: { start: string; end: string; mStart: string; mEnd: string }) => (string | number)[]
+  /** Laporan berbasis periode payroll (bulan): tidak mendukung harian/rentang tanggal. */
+  monthly?: boolean }
 
 const REQ_BASE = `FROM hr_requests r JOIN users u ON u.id = r.user_id LEFT JOIN departments d ON d.id = u.department_id`
 
@@ -96,11 +98,13 @@ const REPORTS: Record<string, Report> = {
       { key: 'potongan', label: 'Potongan', kind: 'money' }, { key: 'bpjs_employee', label: 'BPJS pegawai', kind: 'money' },
       { key: 'bpjs_company', label: 'BPJS perusahaan', kind: 'money' }, { key: 'pph21', label: 'PPh21', kind: 'money' }, { key: 'thp', label: 'Gaji Diterima', kind: 'money' },
     ],
-    sql: `SELECT COALESCE(JSON_UNQUOTE(JSON_EXTRACT(p.personal, '$.nip_altius')), u.nik) AS nik, u.name, d.name AS department, i.gross, i.deductions + i.bpjs_employee AS potongan, i.bpjs_employee, i.bpjs_company, i.pph21, i.thp
+    sql: `SELECT COALESCE(JSON_UNQUOTE(JSON_EXTRACT(p.personal, '$.nip_altius')), u.nik) AS nik, u.name, d.name AS department, SUM(i.gross) AS gross, SUM(i.deductions + i.bpjs_employee) AS potongan,
+            SUM(i.bpjs_employee) AS bpjs_employee, SUM(i.bpjs_company) AS bpjs_company, SUM(i.pph21) AS pph21, SUM(i.thp) AS thp
           FROM payroll_items i JOIN payroll_runs r ON r.id = i.run_id JOIN users u ON u.id = i.user_id LEFT JOIN departments d ON d.id = u.department_id
           LEFT JOIN employee_profiles p ON p.user_id = u.id
-          WHERE r.period = ? AND r.kind = 'gaji' ORDER BY nik`,
-    params: ({ month }) => [month],
+          WHERE r.period BETWEEN ? AND ? AND r.kind = 'gaji' GROUP BY u.id ORDER BY nik`,
+    params: ({ mStart, mEnd }) => [mStart, mEnd],
+    monthly: true,
   },
 }
 
@@ -159,12 +163,13 @@ Object.assign(REPORTS, {
   pendapatan: {
     title: 'Laporan Pendapatan & Potongan Tambahan',
     columns: [
-      { key: 'nik', label: 'NIP' }, { key: 'name', label: 'Nama' }, { key: 'kind', label: 'Jenis' }, { key: 'item', label: 'Keterangan' },
+      { key: 'nik', label: 'NIP' }, { key: 'name', label: 'Nama' }, { key: 'period', label: 'Periode' }, { key: 'kind', label: 'Jenis' }, { key: 'item', label: 'Keterangan' },
       { key: 'amount', label: 'Nominal', kind: 'money' },
     ],
-    sql: `SELECT ${NIP} AS nik, u.name, a.kind, a.name AS item, a.amount FROM payroll_adjustments a JOIN users u ON u.id = a.user_id
-          LEFT JOIN employee_profiles p ON p.user_id = u.id WHERE a.period = ? AND a.amount <> 0 ORDER BY nik, a.kind`,
-    params: ({ month }) => [month],
+    sql: `SELECT ${NIP} AS nik, u.name, a.period, a.kind, a.name AS item, a.amount FROM payroll_adjustments a JOIN users u ON u.id = a.user_id
+          LEFT JOIN employee_profiles p ON p.user_id = u.id WHERE a.period BETWEEN ? AND ? AND a.amount <> 0 ORDER BY a.period, nik, a.kind`,
+    params: ({ mStart, mEnd }) => [mStart, mEnd],
+    monthly: true,
   },
   pph21: {
     title: 'Proses PPh21',
@@ -172,10 +177,11 @@ Object.assign(REPORTS, {
       { key: 'nik', label: 'NIP' }, { key: 'name', label: 'Nama' }, { key: 'npwp', label: 'NPWP' }, { key: 'ptkp', label: 'PTKP' },
       { key: 'jenis', label: 'Jenis' }, { key: 'gross', label: 'Penghasilan bruto', kind: 'money' }, { key: 'pph21', label: 'PPh21', kind: 'money' },
     ],
-    sql: `SELECT ${NIP} AS nik, u.name, p.npwp, COALESCE(p.ptkp_status, 'TK/0') AS ptkp, UPPER(r.kind) AS jenis, i.gross, i.pph21
+    sql: `SELECT ${NIP} AS nik, u.name, p.npwp, COALESCE(p.ptkp_status, 'TK/0') AS ptkp, UPPER(r.kind) AS jenis, SUM(i.gross) AS gross, SUM(i.pph21) AS pph21
           FROM payroll_items i JOIN payroll_runs r ON r.id = i.run_id JOIN users u ON u.id = i.user_id LEFT JOIN employee_profiles p ON p.user_id = u.id
-          WHERE r.period = ? ORDER BY nik, r.kind`,
-    params: ({ month }) => [month],
+          WHERE r.period BETWEEN ? AND ? GROUP BY u.id, r.kind ORDER BY nik, r.kind`,
+    params: ({ mStart, mEnd }) => [mStart, mEnd],
+    monthly: true,
   },
   bpjs: {
     title: 'Proses BPJS',
@@ -186,15 +192,53 @@ Object.assign(REPORTS, {
       { key: 'bpjs_company', label: 'Total perusahaan', kind: 'money' },
     ],
     sql: `SELECT ${NIP} AS nik, u.name, p.bpjs_kesehatan AS no_kes, p.bpjs_ketenagakerjaan AS no_tk,
-            IF(JSON_VALUE(i.details, '$.bpjs[0].name') = 'BPJS Kesehatan', JSON_VALUE(i.details, '$.bpjs[0].amount'), NULL) AS kes,
-            IF(JSON_VALUE(i.details, '$.bpjs[1].name') = 'BPJS JHT', JSON_VALUE(i.details, '$.bpjs[1].amount'), NULL) AS jht,
-            IF(JSON_VALUE(i.details, '$.bpjs[2].name') = 'BPJS JP', JSON_VALUE(i.details, '$.bpjs[2].amount'), NULL) AS jp,
-            i.bpjs_employee, i.bpjs_company
+            SUM(IF(JSON_VALUE(i.details, '$.bpjs[0].name') = 'BPJS Kesehatan', JSON_VALUE(i.details, '$.bpjs[0].amount'), 0)) AS kes,
+            SUM(IF(JSON_VALUE(i.details, '$.bpjs[1].name') = 'BPJS JHT', JSON_VALUE(i.details, '$.bpjs[1].amount'), 0)) AS jht,
+            SUM(IF(JSON_VALUE(i.details, '$.bpjs[2].name') = 'BPJS JP', JSON_VALUE(i.details, '$.bpjs[2].amount'), 0)) AS jp,
+            SUM(i.bpjs_employee) AS bpjs_employee, SUM(i.bpjs_company) AS bpjs_company
           FROM payroll_items i JOIN payroll_runs r ON r.id = i.run_id JOIN users u ON u.id = i.user_id LEFT JOIN employee_profiles p ON p.user_id = u.id
-          WHERE r.period = ? AND r.kind = 'gaji' AND (i.bpjs_employee > 0 OR i.bpjs_company > 0) ORDER BY nik`,
-    params: ({ month }) => [month],
+          WHERE r.period BETWEEN ? AND ? AND r.kind = 'gaji' AND (i.bpjs_employee > 0 OR i.bpjs_company > 0) GROUP BY u.id ORDER BY nik`,
+    params: ({ mStart, mEnd }) => [mStart, mEnd],
+    monthly: true,
   },
 } satisfies Record<string, Report>)
+
+const dayLabel = (d: string) => { const [y, m, day] = d.split('-').map(Number); return new Date(Date.UTC(y, m - 1, day)).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }) }
+const monthName = (ym: string) => { const [y, m] = ym.split('-').map(Number); return new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString('id-ID', { month: 'long', year: 'numeric', timeZone: 'UTC' }) }
+const validDate = (d: string | null): d is string => !!d && /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(`${d}T00:00:00Z`)) && new Date(`${d}T00:00:00Z`).toISOString().startsWith(d)
+
+/**
+ * Periode laporan: ?period=day&date=YYYY-MM-DD | range&from=..&to=.. | month&month=YYYY-MM (bawaan) | year&year=YYYY.
+ * Laporan payroll (monthly) memakai bulan penuh: harian/rentang dibulatkan ke bulan-bulan yang tercakup.
+ */
+function parsePeriod(sp: URLSearchParams, monthly: boolean) {
+  const kind = sp.get('period') ?? 'month'
+  let start: string, end: string, label: string, slug: string
+  if (kind === 'year') {
+    const y = sp.get('year') ?? nowJakarta().date.slice(0, 4)
+    if (!/^\d{4}$/.test(y)) throw new ApiError(400, 'Tahun tidak valid.')
+    start = `${y}-01-01`; end = `${y}-12-31`; label = `Tahun ${y}`; slug = y
+  } else if (kind === 'day') {
+    const d = sp.get('date')
+    if (!validDate(d)) throw new ApiError(400, 'Tanggal tidak valid.')
+    start = end = d; label = dayLabel(d); slug = d
+  } else if (kind === 'range') {
+    const a = sp.get('from'), b = sp.get('to')
+    if (!validDate(a) || !validDate(b)) throw new ApiError(400, 'Rentang tanggal tidak valid.')
+    if (a > b) throw new ApiError(400, 'Tanggal awal harus sebelum tanggal akhir.')
+    if ((Date.parse(b) - Date.parse(a)) / 86400000 > 366) throw new ApiError(400, 'Rentang tanggal maksimal 1 tahun.')
+    start = a; end = b; label = a === b ? dayLabel(a) : `${dayLabel(a)} – ${dayLabel(b)}`; slug = `${a}_${b}`
+  } else {
+    const m = sp.get('month') ?? nowJakarta().date.slice(0, 7)
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(m)) throw new ApiError(400, 'Bulan tidak valid.')
+    ;({ start, end } = monthRange(m)); label = monthName(m); slug = m
+  }
+  if (monthly && (kind === 'day' || kind === 'range')) {
+    const a = start.slice(0, 7), b = end.slice(0, 7)
+    label = a === b ? monthName(a) : `${monthName(a)} – ${monthName(b)}`
+  }
+  return { start, end, label, slug }
+}
 
 function csvCell(v: unknown) {
   const s = v == null ? '' : String(v)
@@ -212,21 +256,17 @@ export const GET = route('any', async ({ req, user }) => {
     if (key === '') return ok(Object.entries(REPORTS).map(([k, r]) => ({ key: k, title: r.title })))
     throw new ApiError(404, 'Laporan tidak ditemukan.')
   }
-  const month = sp.get('month') ?? nowJakarta().date.slice(0, 7)
-  if (!/^\d{4}-\d{2}$/.test(month)) throw new ApiError(400, 'Bulan tidak valid.')
-  const { start, end } = monthRange(month)
-  const rows = (await query<Record<string, unknown>>(rep.sql, rep.params({ start, end, month }))).map((r) =>
+  const { start, end, label, slug } = parsePeriod(sp, !!rep.monthly)
+  const rows = (await query<Record<string, unknown>>(rep.sql, rep.params({ start, end, mStart: start.slice(0, 7), mEnd: end.slice(0, 7) }))).map((r) =>
     'jenis' in r && typeof r.jenis === 'string' && REQUEST_TYPE_MAP[r.jenis] ? { ...r, jenis: REQUEST_TYPE_MAP[r.jenis].label } : r)
 
   if (sp.get('format') === 'xlsx') {
-    const [y, m] = month.split('-').map(Number)
-    const periode = new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString('id-ID', { month: 'long', year: 'numeric', timeZone: 'UTC' })
-    const buf = buildXlsx(rep.title, `${rep.title} — ${key === 'pegawai' ? 'per ' + nowJakarta().date : periode} · PT Pandawa Amerta Packindo`,
+    const buf = buildXlsx(rep.title, `${rep.title} — ${key === 'pegawai' ? 'per ' + dayLabel(nowJakarta().date) : label} · PT Pandawa Amerta Packindo`,
       rep.columns.map((c) => ({ label: c.label, kind: c.kind })), rows.map((r) => rep.columns.map((c) => r[c.key])))
     return new NextResponse(new Uint8Array(buf), {
       headers: {
         'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-        'Content-Disposition': `attachment; filename="${key}-${month}.xlsx"`,
+        'Content-Disposition': `attachment; filename="${key}-${slug}.xlsx"`,
         'Cache-Control': 'no-store',
       },
     })
@@ -236,10 +276,10 @@ export const GET = route('any', async ({ req, user }) => {
     return new NextResponse('﻿' + lines.join('\r\n'), {
       headers: {
         'Content-Type': 'text/csv; charset=utf-8',
-        'Content-Disposition': `attachment; filename="${key}-${month}.csv"`,
+        'Content-Disposition': `attachment; filename="${key}-${slug}.csv"`,
         'Cache-Control': 'no-store',
       },
     })
   }
-  return ok({ title: rep.title, columns: rep.columns, rows, month })
+  return ok({ title: rep.title, columns: rep.columns, rows, start, end, label, monthly: !!rep.monthly })
 })
