@@ -178,8 +178,8 @@ export function PayrollRunPage({ id }: { id: number }) {
           </>}
         </>} />
       {t && (
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-6">
-          <div className="relative col-span-2 flex min-w-0 flex-col justify-between gap-4 overflow-hidden rounded-xl bg-[#0d2231] p-5 text-white shadow-xs md:col-span-4 xl:col-span-2 dark:bg-[#123047]">
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-4 2xl:grid-cols-6">
+          <div className="relative col-span-2 flex min-w-0 flex-col justify-between gap-4 overflow-hidden rounded-xl bg-[#0d2231] p-5 text-white shadow-xs md:col-span-4 2xl:col-span-2 dark:bg-[#123047]">
             <img src="/logo-mark.png" alt="" aria-hidden width={512} height={512} className="pointer-events-none absolute -right-6 -bottom-8 size-36 -rotate-12 opacity-[0.07] brightness-0 invert select-none" />
             <div className="relative flex items-center justify-between gap-2">
               <span className="text-[13px] text-white/75">Total gaji diterima</span>
@@ -216,7 +216,7 @@ export function PayrollRunPage({ id }: { id: number }) {
             <tbody>
               {d.items.map((i) => (
                 <tr key={i.id} className="cursor-pointer" onClick={() => setSlip(i)}>
-                  <td data-label="NIP" data-wide className="money text-muted-foreground">{i.nik}</td>
+                  <td data-label="NIP" data-wide data-desktop className="money text-muted-foreground">{i.nik}</td>
                   <td data-primary><span className="flex items-center gap-3"><Avatar name={i.name} size={32} /><span><span className="block font-medium">{i.name}</span><span className="sub">{i.department ?? i.nik}</span></span></span></td>
                   <td data-label="Gaji Bruto" className="money md:text-right">{rupiah(i.gross)}</td>
                   <td data-label="Potongan" className="money md:text-right">{rupiah(Number(i.deductions) + Number(i.bpjs_employee))}</td>
