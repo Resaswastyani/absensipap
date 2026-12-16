@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
-import { ArrowLeft, BadgeCheck, Calculator, ChevronRight, Download, FileSpreadsheet, Landmark, Lock, MinusCircle, Printer, RotateCcw, ShieldCheck, Trash2, Users, Wallet } from 'lucide-react'
+import { ArrowLeft, Calculator, ChevronRight, Download, FileSpreadsheet, Landmark, Lock, MinusCircle, Printer, RotateCcw, ShieldCheck, Trash2, Users, Wallet } from 'lucide-react'
 import { api, errorMessage } from '@/lib/client'
 import { dateTime, shortDate } from '@/lib/format'
 import { cn } from '@/lib/utils'
@@ -178,30 +178,35 @@ export function PayrollRunPage({ id }: { id: number }) {
           </>}
         </>} />
       {t && (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 2xl:grid-cols-6">
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-6">
+          <div className="relative col-span-2 flex min-w-0 flex-col justify-between gap-4 overflow-hidden rounded-xl bg-[#0d2231] p-5 text-white shadow-xs md:col-span-4 xl:col-span-2 dark:bg-[#123047]">
+            <img src="/logo-mark.png" alt="" aria-hidden width={512} height={512} className="pointer-events-none absolute -right-6 -bottom-8 size-36 -rotate-12 opacity-[0.07] brightness-0 invert select-none" />
+            <div className="relative flex items-center justify-between gap-2">
+              <span className="text-[13px] text-white/75">Total gaji diterima</span>
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-0.5 text-xs text-white/85"><Users className="size-3.5" />{Number(t.pegawai).toLocaleString('id-ID')} pegawai</span>
+            </div>
+            <p className="money relative flex min-w-0 items-baseline gap-1.5 whitespace-nowrap">
+              <span className="text-sm font-medium text-white/70">Rp</span>
+              <span className="truncate text-[1.75rem] leading-none font-semibold tracking-tight">{Math.round(Number(t.thp)).toLocaleString('id-ID')}</span>
+            </p>
+          </div>
           {([
-            ['Pegawai', null, t.pegawai, 'orang', Users, 'bg-primary/10 text-primary'],
-            ['Gaji bruto', 'Rp', t.gross, null, Wallet, 'bg-info/10 text-info'],
-            ['Potongan', 'Rp', Number(t.potongan) + Number(t.bpjs_pegawai), null, MinusCircle, 'bg-warning/10 text-warning'],
-            ['BPJS perusahaan', 'Rp', t.bpjs_perusahaan, null, ShieldCheck, 'bg-success/10 text-success'],
-            ['PPh21', 'Rp', t.pph21, null, Landmark, 'bg-muted text-muted-foreground'],
-            ['Total diterima', 'Rp', t.thp, null, BadgeCheck, 'bg-white/15 text-white'],
-          ] as const).map(([l, pre, v, unit, Icon, tone], i) => {
-            const hero = i === 5
-            return (
-              <div key={l} className={cn('flex min-w-0 flex-col justify-between gap-3 rounded-xl border p-4 shadow-xs', hero ? 'col-span-2 border-transparent bg-[#0d2231] text-white sm:col-span-3 2xl:col-span-1 dark:bg-[#123047]' : 'bg-card')}>
-                <div className="flex items-center justify-between gap-2">
-                  <span className={cn('text-[13px] leading-tight', hero ? 'text-white/75' : 'text-muted-foreground')}>{l}</span>
-                  <span className={cn('grid size-7 shrink-0 place-items-center rounded-lg [&_svg]:size-3.5', tone)}><Icon /></span>
-                </div>
-                <p className="money flex min-w-0 items-baseline gap-1 whitespace-nowrap">
-                  {pre && <span className={cn('text-xs font-medium', hero ? 'text-white/70' : 'text-muted-foreground')}>{pre}</span>}
-                  <span className={cn('truncate font-semibold tracking-tight', hero ? 'text-2xl' : 'text-xl')}>{Math.round(Number(v)).toLocaleString('id-ID')}</span>
-                  {unit && <span className="text-xs text-muted-foreground">{unit}</span>}
-                </p>
+            ['Gaji bruto', t.gross, Wallet, 'bg-info/10 text-info'],
+            ['Potongan', Number(t.potongan) + Number(t.bpjs_pegawai), MinusCircle, 'bg-warning/10 text-warning'],
+            ['BPJS perusahaan', t.bpjs_perusahaan, ShieldCheck, 'bg-success/10 text-success'],
+            ['PPh21', t.pph21, Landmark, 'bg-primary/10 text-primary'],
+          ] as const).map(([l, v, Icon, tone]) => (
+            <div key={l} className="flex min-w-0 flex-col justify-between gap-3 rounded-xl border bg-card p-4 shadow-xs">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[13px] leading-tight text-muted-foreground">{l}</span>
+                <span className={cn('grid size-7 shrink-0 place-items-center rounded-lg [&_svg]:size-3.5', tone)}><Icon /></span>
               </div>
-            )
-          })}
+              <p className="money flex min-w-0 items-baseline gap-1 whitespace-nowrap">
+                <span className="text-xs font-medium text-muted-foreground">Rp</span>
+                <span className="truncate text-lg font-semibold tracking-tight sm:text-xl">{Math.round(Number(v)).toLocaleString('id-ID')}</span>
+              </p>
+            </div>
+          ))}
         </div>
       )}
       <Card flush>
