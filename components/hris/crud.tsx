@@ -9,6 +9,7 @@ import { Input, NativeSelect, Textarea } from '../ui/input'
 import { Switch } from '../ui/misc'
 import { Toolbar } from './ui'
 import { optionsFor, useMeta } from './use-meta'
+import { Paged } from '../pager'
 
 export type CrudField = {
   name: string
@@ -125,41 +126,43 @@ export function CrudTable<T extends Row>({
       {!shown ? <div className="p-5"><Skeleton rows={5} /></div> : shown.length === 0 ? (
         <EmptyState title={emptyText ?? 'Belum ada data'} description={!readOnly ? `Klik "${addLabel}" untuk menambahkan.` : undefined} />
       ) : (
-        <table className="rtable">
-          <thead>
-            <tr>
-              {columns.map((c) => <th key={c.key} data-wide={c.wide || undefined} className={c.className}>{c.label}</th>)}
-              {!readOnly && <th className="w-0"><span className="sr-only">Aksi</span></th>}
-            </tr>
-          </thead>
-          <tbody>
-            {shown.map((r) => (
-              <tr key={r.id}>
-                {columns.map((c, i) => (
-                  <td key={c.key} data-primary={(c.primary ?? i === 0) || undefined} data-label={c.label} data-wide={c.wide || undefined} className={c.className}>
-                    {c.render ? c.render(r) : (r[c.key] as ReactNode) ?? '—'}
-                  </td>
-                ))}
-                {!readOnly && (
-                  <td data-label="Aksi">
-                    <div className="flex items-center justify-end gap-1">
-                      {rowActions?.(r, load)}
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button variant="ghost" size="icon-sm" aria-label="Aksi"><MoreHorizontal /></Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                          <DropdownMenuItem onSelect={() => openForm(r)}><Pencil /> Ubah</DropdownMenuItem>
-                          <DropdownMenuItem variant="destructive" onSelect={() => setDel(r)}><Trash2 /> Hapus</DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                    </div>
-                  </td>
-                )}
+        <Paged items={shown}>{(pageRows) => (
+          <table className="rtable">
+            <thead>
+              <tr>
+                {columns.map((c) => <th key={c.key} data-wide={c.wide || undefined} className={c.className}>{c.label}</th>)}
+                {!readOnly && <th className="w-0"><span className="sr-only">Aksi</span></th>}
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {pageRows.map((r) => (
+                <tr key={r.id}>
+                  {columns.map((c, i) => (
+                    <td key={c.key} data-primary={(c.primary ?? i === 0) || undefined} data-label={c.label} data-wide={c.wide || undefined} className={c.className}>
+                      {c.render ? c.render(r) : (r[c.key] as ReactNode) ?? '—'}
+                    </td>
+                  ))}
+                  {!readOnly && (
+                    <td data-label="Aksi">
+                      <div className="flex items-center justify-end gap-1">
+                        {rowActions?.(r, load)}
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button variant="ghost" size="icon-sm" aria-label="Aksi"><MoreHorizontal /></Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end">
+                            <DropdownMenuItem onSelect={() => openForm(r)}><Pencil /> Ubah</DropdownMenuItem>
+                            <DropdownMenuItem variant="destructive" onSelect={() => setDel(r)}><Trash2 /> Hapus</DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      </div>
+                    </td>
+                  )}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}</Paged>
       )}
 
       <Modal open={editing !== null} onClose={() => setEditing(null)} title={editing === 'new' ? addLabel : 'Ubah data'} size={fields.length > 5 ? 'lg' : 'md'}

@@ -8,6 +8,7 @@ import { cn } from '@/lib/utils'
 import { Alert, Button, Card, EmptyState, PageHeader, Skeleton } from '../kit'
 import { Input, NativeSelect } from '../ui/input'
 import { periodLabel, rupiah, thisMonth, Toolbar, useUrlState } from './ui'
+import { Paged } from '../pager'
 
 type Col = { key: string; label: string; kind?: 'number' | 'money' | 'date' }
 type Data = { title: string; columns: Col[]; rows: Record<string, unknown>[]; start: string; end: string; label: string; monthly: boolean }
@@ -114,22 +115,24 @@ export function ReportsPage() {
         </Toolbar>
         {error && <div className="p-4"><Alert tone="danger">{error}</Alert></div>}
         {!d ? <div className="p-5"><Skeleton rows={6} /></div> : d.rows.length === 0 ? <EmptyState icon={<BarChart3 />} title="Tidak ada data untuk periode ini" /> : (
-          <div className="overflow-x-auto">
-            <table className={cn('rtable', d.columns.filter((c) => c.kind === 'money' || c.kind === 'number').length >= 3 && 'rtable-stats')}>
-              <thead><tr>{d.columns.map((c) => <th key={c.key} className={cn(c.kind === 'money' || c.kind === 'number' ? 'text-right' : '')}>{c.label}</th>)}</tr></thead>
-              <tbody>
-                {d.rows.map((r, i) => (
-                  <tr key={i}>
-                    {d.columns.map((c, j) => (
-                      <td key={c.key} data-primary={j === 1 || undefined} data-desktop={(j === 0 && d.columns.length > 2) || undefined} data-text={(j > 1 && c.kind !== 'money' && c.kind !== 'number') || undefined} data-label={c.label} className={cn((c.kind === 'money' || c.kind === 'number') && 'money md:text-right', j === 1 && 'font-medium')}>
-                        {fmt(r[c.key], c.kind)}{j === 1 && d.columns.length > 2 && <span className="mt-0.5 block text-xs font-normal text-muted-foreground md:hidden">{String(r[d.columns[0].key] ?? '')}</span>}
-                      </td>
-                    ))}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <Paged items={d.rows} resetKey={qs}>{(pageRows) => (
+            <div className="overflow-x-auto">
+              <table className={cn('rtable', d.columns.filter((c) => c.kind === 'money' || c.kind === 'number').length >= 3 && 'rtable-stats')}>
+                <thead><tr>{d.columns.map((c) => <th key={c.key} className={cn(c.kind === 'money' || c.kind === 'number' ? 'text-right' : '')}>{c.label}</th>)}</tr></thead>
+                <tbody>
+                  {pageRows.map((r, i) => (
+                    <tr key={i}>
+                      {d.columns.map((c, j) => (
+                        <td key={c.key} data-primary={j === 1 || undefined} data-desktop={(j === 0 && d.columns.length > 2) || undefined} data-text={(j > 1 && c.kind !== 'money' && c.kind !== 'number') || undefined} data-label={c.label} className={cn((c.kind === 'money' || c.kind === 'number') && 'money md:text-right', j === 1 && 'font-medium')}>
+                          {fmt(r[c.key], c.kind)}{j === 1 && d.columns.length > 2 && <span className="mt-0.5 block text-xs font-normal text-muted-foreground md:hidden">{String(r[d.columns[0].key] ?? '')}</span>}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}</Paged>
         )}
       </Card>
     </div>

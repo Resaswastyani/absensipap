@@ -10,6 +10,7 @@ import { Input, NativeSelect } from '../ui/input'
 import { NewRequestDialog } from './requests'
 import { periodLabel, thisMonth, Toolbar } from './ui'
 import { useMeta } from './use-meta'
+import { Paged } from '../pager'
 
 type Bal = { user_id: number; name: string; nik?: string; department?: string | null; join_date?: string | null; year: number; quota: number; used: number; adjustment: number; remaining: number }
 
@@ -81,30 +82,32 @@ export function LeavePage({ isAdmin }: { isAdmin: boolean }) {
             {rows && <span className="text-sm text-muted-foreground sm:ml-auto">Total sisa {rows.reduce((t, r) => t + r.remaining, 0)} hari · {rows.length} pegawai</span>}
           </Toolbar>
           {!rows ? <div className="p-5"><Skeleton rows={8} /></div> : shown.length === 0 ? <EmptyState title="Tidak ada data" /> : (
-            <table className="rtable">
-              <thead><tr><th>Pegawai</th><th data-wide>Bergabung</th><th>Hak</th><th>Penyesuaian</th><th>Terpakai</th><th>Sisa</th><th className="w-0" /></tr></thead>
-              <tbody>
-                {shown.map((r) => {
-                  const total = r.quota + r.adjustment
-                  return (
-                    <tr key={r.user_id}>
-                      <td data-primary><span className="flex items-center gap-3"><Avatar name={r.name} size={32} /><span><span className="block font-medium">{r.name}</span><span className="sub">{r.department ?? r.nik}</span></span></span></td>
-                      <td data-label="Bergabung" data-wide>{shortDate(r.join_date)}</td>
-                      <td data-label="Hak">{r.quota}</td>
-                      <td data-label="Penyesuaian">{r.adjustment > 0 ? `+${r.adjustment}` : r.adjustment}</td>
-                      <td data-label="Terpakai">{r.used}</td>
-                      <td data-label="Sisa">
-                        <span className="flex items-center gap-2">
-                          <span className="hidden h-1.5 w-16 overflow-hidden rounded-full bg-muted md:block"><span className="block h-full rounded-full bg-success" style={{ width: `${total > 0 ? Math.max(0, (r.remaining / total) * 100) : 0}%` }} /></span>
-                          <span className={cn('font-semibold', r.remaining <= 0 && 'text-destructive')}>{r.remaining}</span>
-                        </span>
-                      </td>
-                      <td data-label="Aksi"><Button variant="ghost" size="icon-sm" aria-label={`Ubah saldo ${r.name}`} onClick={() => { setEdit(r); setForm({ quota: String(r.quota), adjustment: String(r.adjustment), used: String(r.used), note: '' }) }}><Pencil /></Button></td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
+            <Paged items={shown}>{(pageRows) => (
+              <table className="rtable">
+                <thead><tr><th>Pegawai</th><th data-wide>Bergabung</th><th>Hak</th><th>Penyesuaian</th><th>Terpakai</th><th>Sisa</th><th className="w-0" /></tr></thead>
+                <tbody>
+                  {pageRows.map((r) => {
+                    const total = r.quota + r.adjustment
+                    return (
+                      <tr key={r.user_id}>
+                        <td data-primary><span className="flex items-center gap-3"><Avatar name={r.name} size={32} /><span><span className="block font-medium">{r.name}</span><span className="sub">{r.department ?? r.nik}</span></span></span></td>
+                        <td data-label="Bergabung" data-wide>{shortDate(r.join_date)}</td>
+                        <td data-label="Hak">{r.quota}</td>
+                        <td data-label="Penyesuaian">{r.adjustment > 0 ? `+${r.adjustment}` : r.adjustment}</td>
+                        <td data-label="Terpakai">{r.used}</td>
+                        <td data-label="Sisa">
+                          <span className="flex items-center gap-2">
+                            <span className="hidden h-1.5 w-16 overflow-hidden rounded-full bg-muted md:block"><span className="block h-full rounded-full bg-success" style={{ width: `${total > 0 ? Math.max(0, (r.remaining / total) * 100) : 0}%` }} /></span>
+                            <span className={cn('font-semibold', r.remaining <= 0 && 'text-destructive')}>{r.remaining}</span>
+                          </span>
+                        </td>
+                        <td data-label="Aksi"><Button variant="ghost" size="icon-sm" aria-label={`Ubah saldo ${r.name}`} onClick={() => { setEdit(r); setForm({ quota: String(r.quota), adjustment: String(r.adjustment), used: String(r.used), note: '' }) }}><Pencil /></Button></td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            )}</Paged>
           )}
         </Card>
       )}

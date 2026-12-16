@@ -5,6 +5,7 @@ import { CalendarCheck2, CalendarX2, ChevronLeft, ChevronRight, Clock3, FileText
 import { api, errorMessage } from '@/lib/client'
 import { currentMonth, dayName, duration, hm, monthLabel, shortDate } from '@/lib/format'
 import { Alert, Button, Card, EmptyState, Modal, PageHeader, Skeleton, StatCard, StatusBadge } from '../kit'
+import { Paged } from '../pager'
 
 type Row = { id: number; work_date: string; status: string; late_minutes: number; check_in_at: string | null; check_out_at: string | null; location_name: string | null; has_in_photo: number; has_out_photo: number; note: string | null }
 type Data = { month: string; rows: Row[]; stats: Record<string, number> }
@@ -59,30 +60,32 @@ export function EmployeeHistory({ nav }: { nav?: React.ReactNode } = {}) {
         {!data ? <div className="p-5"><Skeleton rows={6} /></div> : data.rows.length === 0 ? (
           <EmptyState title="Belum ada catatan" description="Belum ada data absensi pada bulan ini." />
         ) : (
-          <div className="w-full overflow-x-auto">
-            <table className="rtable">
-              <thead><tr><th>Tanggal</th><th>Masuk</th><th>Pulang</th><th>Durasi</th><th>Status</th><th>Lokasi</th><th className="text-right">Foto</th></tr></thead>
-              <tbody>
-                {data.rows.map((r) => (
-                  <tr key={r.id}>
-                    <td data-primary><span className="font-medium">{shortDate(r.work_date)}</span><span className="sub">{dayName(r.work_date)}</span></td>
-                    <td data-label="Masuk" className="tabular-nums">{hm(r.check_in_at)}</td>
-                    <td data-label="Pulang" className="tabular-nums">{hm(r.check_out_at)}</td>
-                    <td data-label="Durasi" className="tabular-nums">{r.check_in_at && !r.check_out_at ? 'Berjalan' : duration(r.check_in_at, r.check_out_at)}</td>
-                    <td data-label="Status"><span className="inline-flex items-center gap-2"><StatusBadge status={r.status} />{r.late_minutes > 0 && <span className="text-xs text-muted-foreground">{r.late_minutes} mnt</span>}</span></td>
-                    <td data-label="Lokasi" className="text-muted-foreground">{r.location_name ?? r.note ?? '—'}</td>
-                    <td data-label="Foto" className="text-right">
-                      <div className="inline-flex gap-1">
-                        {Boolean(r.has_in_photo) && <Button variant="ghost" size="sm" onClick={() => setPhoto({ id: r.id, kind: 'in', date: r.work_date })}><ImageIcon /> Masuk</Button>}
-                        {Boolean(r.has_out_photo) && <Button variant="ghost" size="sm" onClick={() => setPhoto({ id: r.id, kind: 'out', date: r.work_date })}><ImageIcon /> Pulang</Button>}
-                        {!r.has_in_photo && !r.has_out_photo && <span className="text-muted-foreground">—</span>}
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <Paged items={data.rows}>{(pageRows) => (
+            <div className="w-full overflow-x-auto">
+              <table className="rtable">
+                <thead><tr><th>Tanggal</th><th>Masuk</th><th>Pulang</th><th>Durasi</th><th>Status</th><th>Lokasi</th><th className="text-right">Foto</th></tr></thead>
+                <tbody>
+                  {pageRows.map((r) => (
+                    <tr key={r.id}>
+                      <td data-primary><span className="font-medium">{shortDate(r.work_date)}</span><span className="sub">{dayName(r.work_date)}</span></td>
+                      <td data-label="Masuk" className="tabular-nums">{hm(r.check_in_at)}</td>
+                      <td data-label="Pulang" className="tabular-nums">{hm(r.check_out_at)}</td>
+                      <td data-label="Durasi" className="tabular-nums">{r.check_in_at && !r.check_out_at ? 'Berjalan' : duration(r.check_in_at, r.check_out_at)}</td>
+                      <td data-label="Status"><span className="inline-flex items-center gap-2"><StatusBadge status={r.status} />{r.late_minutes > 0 && <span className="text-xs text-muted-foreground">{r.late_minutes} mnt</span>}</span></td>
+                      <td data-label="Lokasi" className="text-muted-foreground">{r.location_name ?? r.note ?? '—'}</td>
+                      <td data-label="Foto" className="text-right">
+                        <div className="inline-flex gap-1">
+                          {Boolean(r.has_in_photo) && <Button variant="ghost" size="sm" onClick={() => setPhoto({ id: r.id, kind: 'in', date: r.work_date })}><ImageIcon /> Masuk</Button>}
+                          {Boolean(r.has_out_photo) && <Button variant="ghost" size="sm" onClick={() => setPhoto({ id: r.id, kind: 'out', date: r.work_date })}><ImageIcon /> Pulang</Button>}
+                          {!r.has_in_photo && !r.has_out_photo && <span className="text-muted-foreground">—</span>}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}</Paged>
         )}
       </Card>
 

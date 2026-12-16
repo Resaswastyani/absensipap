@@ -10,6 +10,7 @@ import { Alert, Avatar, Button, Card, EmptyState, Field, Modal, PageHeader, Skel
 import { Input, NativeSelect, Textarea } from '../ui/input'
 import { DL, ReqStatus, rupiah, thisMonth, Toolbar, TypeIcon, typeLabel, useUrlState } from './ui'
 import { optionsFor, useMeta } from './use-meta'
+import { Paged } from '../pager'
 
 export type ReqRow = {
   id: number; request_no: string; type: string; user_id: number; user_name: string; nik: string; department: string | null
@@ -303,43 +304,45 @@ export function RequestDetailDialog({ id, onClose, onChanged, me, isAdmin }: { i
 /* ------------------------------------------------------------------ */
 function RequestTable({ rows, onOpen, showUser }: { rows: ReqRow[]; onOpen: (id: number) => void; showUser: boolean }) {
   return (
-    <table className="rtable">
-      <thead>
-        <tr>
-          <th>Pengajuan</th>
-          {showUser && <th>Pegawai</th>}
-          <th>Tanggal</th>
-          <th data-wide>Ringkasan</th>
-          <th>Status</th>
-          <th className="w-0"><span className="sr-only">Buka</span></th>
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map((r) => (
-          <tr key={r.id} className="cursor-pointer" onClick={() => onOpen(r.id)}>
-            <td data-primary>
-              <div className="flex items-center gap-3">
-                <TypeIcon type={r.type} size={34} />
-                <div className="min-w-0">
-                  <span className="block font-medium">{typeLabel(r.type)}</span>
-                  <span className="sub">{r.request_no}</span>
-                </div>
-              </div>
-            </td>
-            {showUser && <td data-label="Pegawai"><span>{r.user_name}<span className="sub">{r.department ?? r.nik}</span></span></td>}
-            <td data-label="Tanggal">{r.start_date ? (r.end_date && r.end_date !== r.start_date ? `${shortDate(r.start_date)} – ${shortDate(r.end_date)}` : shortDate(r.start_date)) : shortDate(r.created_at)}</td>
-            <td data-label="Ringkasan" data-wide className="max-w-64 truncate text-muted-foreground">{r.summary || '—'}</td>
-            <td data-label="Status">
-              <span className="inline-flex flex-col items-end gap-0.5 md:items-start">
-                <ReqStatus status={r.status} />
-                {r.status === 'menunggu' && r.total_steps > 1 && <span className="text-[11px] text-muted-foreground">Tahap {r.current_step}/{r.total_steps}{r.waiting_for ? ` · ${r.waiting_for}` : ''}</span>}
-              </span>
-            </td>
-            <td data-desktop><ChevronRight className="size-4 text-muted-foreground" /></td>
+    <Paged items={rows}>{(pageRows) => (
+      <table className="rtable">
+        <thead>
+          <tr>
+            <th>Pengajuan</th>
+            {showUser && <th>Pegawai</th>}
+            <th>Tanggal</th>
+            <th data-wide>Ringkasan</th>
+            <th>Status</th>
+            <th className="w-0"><span className="sr-only">Buka</span></th>
           </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {pageRows.map((r) => (
+            <tr key={r.id} className="cursor-pointer" onClick={() => onOpen(r.id)}>
+              <td data-primary>
+                <div className="flex items-center gap-3">
+                  <TypeIcon type={r.type} size={34} />
+                  <div className="min-w-0">
+                    <span className="block font-medium">{typeLabel(r.type)}</span>
+                    <span className="sub">{r.request_no}</span>
+                  </div>
+                </div>
+              </td>
+              {showUser && <td data-label="Pegawai"><span>{r.user_name}<span className="sub">{r.department ?? r.nik}</span></span></td>}
+              <td data-label="Tanggal">{r.start_date ? (r.end_date && r.end_date !== r.start_date ? `${shortDate(r.start_date)} – ${shortDate(r.end_date)}` : shortDate(r.start_date)) : shortDate(r.created_at)}</td>
+              <td data-label="Ringkasan" data-wide className="max-w-64 truncate text-muted-foreground">{r.summary || '—'}</td>
+              <td data-label="Status">
+                <span className="inline-flex flex-col items-end gap-0.5 md:items-start">
+                  <ReqStatus status={r.status} />
+                  {r.status === 'menunggu' && r.total_steps > 1 && <span className="text-[11px] text-muted-foreground">Tahap {r.current_step}/{r.total_steps}{r.waiting_for ? ` · ${r.waiting_for}` : ''}</span>}
+                </span>
+              </td>
+              <td data-desktop><ChevronRight className="size-4 text-muted-foreground" /></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    )}</Paged>
   )
 }
 

@@ -9,6 +9,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { Input } from '../ui/input'
 import { Label, Switch } from '../ui/misc'
 import { useOptions, type Department, type Shift } from './use-options'
+import { Paged } from '../pager'
 
 type Location = { id: number; name: string; address: string | null; latitude: number; longitude: number; radius_m: number; is_active: number }
 type Log = { id: number; action: string; entity: string | null; entity_id: number | null; ip: string | null; created_at: string; user_name: string | null; nik: string | null }
@@ -292,21 +293,23 @@ function LogsTab() {
     <Card title="Log aktivitas" description="200 aktivitas terakhir di sistem." flush>
       {error && <div className="p-4"><Alert tone="danger">{error}</Alert></div>}
       {!rows ? <div className="p-5"><Skeleton rows={6} /></div> : rows.length === 0 ? <EmptyState title="Belum ada aktivitas" /> : (
-        <div className="w-full overflow-x-auto">
-          <table className="rtable">
-            <thead><tr><th>Aktivitas</th><th>Pengguna</th><th>Objek</th><th>IP</th></tr></thead>
-            <tbody>
-              {rows.map((r) => (
-                <tr key={r.id}>
-                  <td data-primary><span className="font-medium">{ACTION_LABEL[r.action] ?? r.action}</span><span className="sub">{dateTime(r.created_at)}</span></td>
-                  <td data-label="Pengguna">{r.user_name ?? 'Sistem'}</td>
-                  <td data-label="Objek" className="text-muted-foreground">{r.entity ? `${r.entity} #${r.entity_id ?? ''}` : '—'}</td>
-                  <td data-label="IP"><code className="font-mono text-xs">{r.ip ?? '—'}</code></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <Paged items={rows}>{(pageRows) => (
+          <div className="w-full overflow-x-auto">
+            <table className="rtable">
+              <thead><tr><th>Aktivitas</th><th>Pengguna</th><th>Objek</th><th>IP</th></tr></thead>
+              <tbody>
+                {pageRows.map((r) => (
+                  <tr key={r.id}>
+                    <td data-primary><span className="font-medium">{ACTION_LABEL[r.action] ?? r.action}</span><span className="sub">{dateTime(r.created_at)}</span></td>
+                    <td data-label="Pengguna">{r.user_name ?? 'Sistem'}</td>
+                    <td data-label="Objek" className="text-muted-foreground">{r.entity ? `${r.entity} #${r.entity_id ?? ''}` : '—'}</td>
+                    <td data-label="IP"><code className="font-mono text-xs">{r.ip ?? '—'}</code></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}</Paged>
       )}
     </Card>
   )

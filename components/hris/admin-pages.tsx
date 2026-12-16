@@ -12,6 +12,7 @@ import { Input, NativeSelect } from '../ui/input'
 import { CrudTable } from './crud'
 import { ReqStatus, rupiah, Toolbar, useUrlState } from './ui'
 import { useMeta } from './use-meta'
+import { Paged } from '../pager'
 
 type R = Record<string, unknown> & { id: number }
 const yesNo = (v: unknown) => (v ? <Badge tone="success">Ya</Badge> : <span className="text-muted-foreground">Tidak</span>)
@@ -302,12 +303,14 @@ export function RecruitmentPage() {
       <PageHeader title="Rekrutmen" description="Permintaan tenaga kerja (PTK) dan pipeline kandidat sampai menjadi pegawai dengan NIP baru." />
       <Card title="Permintaan tenaga kerja" description="Diajukan lewat Pengajuan → Permintaan Tenaga Kerja." flush>
         {!ptk ? <div className="p-5"><Skeleton rows={2} /></div> : ptk.length === 0 ? <EmptyState title="Belum ada PTK" /> : (
-          <table className="rtable">
-            <thead><tr><th>Nomor</th><th>Ringkasan</th><th>Pemohon</th><th>Status</th></tr></thead>
-            <tbody>{ptk.map((r) => (
-              <tr key={r.id}><td data-primary className="font-medium">{String(r.request_no)}</td><td data-label="Ringkasan">{String(r.summary ?? '—')}</td><td data-label="Pemohon">{String(r.user_name)}</td><td data-label="Status"><ReqStatus status={String(r.status)} /></td></tr>
-            ))}</tbody>
-          </table>
+          <Paged items={ptk}>{(pageRows) => (
+            <table className="rtable">
+              <thead><tr><th>Nomor</th><th>Ringkasan</th><th>Pemohon</th><th>Status</th></tr></thead>
+              <tbody>{pageRows.map((r) => (
+                <tr key={r.id}><td data-primary className="font-medium">{String(r.request_no)}</td><td data-label="Ringkasan">{String(r.summary ?? '—')}</td><td data-label="Pemohon">{String(r.user_name)}</td><td data-label="Status"><ReqStatus status={String(r.status)} /></td></tr>
+              ))}</tbody>
+            </table>
+          )}</Paged>
         )}
       </Card>
       <div className="flex flex-wrap gap-2">
@@ -402,23 +405,25 @@ export function LoansPage() {
       {error && <Alert tone="danger">{error}</Alert>}
       <Card flush title="Daftar pinjaman" description={rows ? `Sisa pokok berjalan ${rupiah(outstanding)}` : undefined}>
         {!rows ? <div className="p-5"><Skeleton rows={4} /></div> : rows.length === 0 ? <EmptyState title="Belum ada pinjaman" /> : (
-          <table className="rtable">
-            <thead><tr><th>Pegawai</th><th>Pokok</th><th>Cicilan</th><th>Progres</th><th data-wide>Mulai</th><th>Status</th></tr></thead>
-            <tbody>
-              {rows.map((l) => (
-                <tr key={l.id}>
-                  <td data-primary><span className="font-medium">{l.name}</span><span className="sub">{l.request_no ?? l.nik}</span></td>
-                  <td data-label="Pokok" className="money">{rupiah(l.principal)}</td>
-                  <td data-label="Cicilan" className="money">{rupiah(l.installment)} × {l.tenor}</td>
-                  <td data-label="Progres">
-                    <span className="flex items-center gap-2"><span className="h-1.5 w-20 overflow-hidden rounded-full bg-muted"><span className="block h-full bg-primary" style={{ width: `${(l.paid_count / l.tenor) * 100}%` }} /></span>{l.paid_count}/{l.tenor}</span>
-                  </td>
-                  <td data-label="Mulai" data-wide>{l.start_period}</td>
-                  <td data-label="Status"><ReqStatus status={l.status} /></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <Paged items={rows}>{(pageRows) => (
+            <table className="rtable">
+              <thead><tr><th>Pegawai</th><th>Pokok</th><th>Cicilan</th><th>Progres</th><th data-wide>Mulai</th><th>Status</th></tr></thead>
+              <tbody>
+                {pageRows.map((l) => (
+                  <tr key={l.id}>
+                    <td data-primary><span className="font-medium">{l.name}</span><span className="sub">{l.request_no ?? l.nik}</span></td>
+                    <td data-label="Pokok" className="money">{rupiah(l.principal)}</td>
+                    <td data-label="Cicilan" className="money">{rupiah(l.installment)} × {l.tenor}</td>
+                    <td data-label="Progres">
+                      <span className="flex items-center gap-2"><span className="h-1.5 w-20 overflow-hidden rounded-full bg-muted"><span className="block h-full bg-primary" style={{ width: `${(l.paid_count / l.tenor) * 100}%` }} /></span>{l.paid_count}/{l.tenor}</span>
+                    </td>
+                    <td data-label="Mulai" data-wide>{l.start_period}</td>
+                    <td data-label="Status"><ReqStatus status={l.status} /></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}</Paged>
         )}
       </Card>
     </div>

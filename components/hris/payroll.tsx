@@ -11,6 +11,7 @@ import { Input, NativeSelect } from '../ui/input'
 import { CrudTable } from './crud'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '../ui/dropdown-menu'
 import { periodLabel, ReqStatus, rupiah, thisMonth, useUrlState } from './ui'
+import { Paged } from '../pager'
 
 type Totals = { pegawai: number; gross: number; potongan: number; bpjs_pegawai: number; bpjs_perusahaan: number; pph21: number; thp: number }
 type Run = { id: number; period: string; kind: 'gaji' | 'thr' | 'bonus'; status: string; pay_date: string | null; totals: Totals | null; created_at: string; updated_at: string; created_by_name: string | null }
@@ -69,21 +70,23 @@ export function PayrollPage() {
       {tab === 'proses' && (
         <Card flush>
           {!shown ? <div className="p-5"><Skeleton rows={5} /></div> : shown.length === 0 ? <EmptyState icon={<Calculator />} title="Belum ada payroll" description="Lengkapi gaji pokok pegawai di menu Pegawai → Payroll, lalu klik Proses payroll." /> : (
-            <table className="rtable">
-              <thead><tr><th>Periode</th><th>Pegawai</th><th>Total THP</th><th data-wide>Diperbarui</th><th>Status</th><th className="w-0" /></tr></thead>
-              <tbody>
-                {shown.map((r) => (
-                  <tr key={r.id} className="cursor-pointer" onClick={() => { window.location.href = `/hris/payroll/${r.id}` }}>
-                    <td data-primary><span className="font-medium">{periodLabel(r.period)}</span><span className="sub">{KIND[r.kind]}</span></td>
-                    <td data-label="Pegawai">{r.totals?.pegawai ?? 0}</td>
-                    <td data-label="Total THP" className="money font-medium">{rupiah(r.totals?.thp ?? 0)}</td>
-                    <td data-label="Diperbarui" data-wide>{dateTime(r.updated_at)}</td>
-                    <td data-label="Status"><ReqStatus status={r.status} /></td>
-                    <td data-desktop><ChevronRight className="size-4 text-muted-foreground" /></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <Paged items={shown}>{(pageRows) => (
+              <table className="rtable">
+                <thead><tr><th>Periode</th><th>Pegawai</th><th>Total THP</th><th data-wide>Diperbarui</th><th>Status</th><th className="w-0" /></tr></thead>
+                <tbody>
+                  {pageRows.map((r) => (
+                    <tr key={r.id} className="cursor-pointer" onClick={() => { window.location.href = `/hris/payroll/${r.id}` }}>
+                      <td data-primary><span className="font-medium">{periodLabel(r.period)}</span><span className="sub">{KIND[r.kind]}</span></td>
+                      <td data-label="Pegawai">{r.totals?.pegawai ?? 0}</td>
+                      <td data-label="Total THP" className="money font-medium">{rupiah(r.totals?.thp ?? 0)}</td>
+                      <td data-label="Diperbarui" data-wide>{dateTime(r.updated_at)}</td>
+                      <td data-label="Status"><ReqStatus status={r.status} /></td>
+                      <td data-desktop><ChevronRight className="size-4 text-muted-foreground" /></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}</Paged>
           )}
         </Card>
       )}
@@ -224,22 +227,24 @@ export function PayrollRunPage({ id }: { id: number }) {
       )}
       <Card flush>
         {d.items.length === 0 ? <EmptyState title="Tidak ada pegawai dihitung" description="Pastikan struktur gaji pegawai sudah diisi dan ditandai ikut payroll bulanan." /> : (
-          <table className="rtable">
-            <thead><tr><th data-wide>NIP</th><th>Nama</th><th className="text-right">Gaji Bruto</th><th className="text-right">Potongan</th><th className="text-right">PPh21</th><th className="text-right">Gaji Diterima</th><th className="w-0" /></tr></thead>
-            <tbody>
-              {d.items.map((i) => (
-                <tr key={i.id} className="cursor-pointer" onClick={() => setSlip(i)}>
-                  <td data-label="NIP" data-wide data-desktop className="money text-muted-foreground">{i.nik}</td>
-                  <td data-primary><span className="flex items-center gap-3"><Avatar name={i.name} size={32} /><span><span className="block font-medium">{i.name}</span><span className="sub">{i.department ?? i.nik}</span></span></span></td>
-                  <td data-label="Gaji Bruto" className="money md:text-right">{rupiah(i.gross)}</td>
-                  <td data-label="Potongan" className="money md:text-right">{rupiah(Number(i.deductions) + Number(i.bpjs_employee))}</td>
-                  <td data-label="PPh21" className="money md:text-right">{rupiah(i.pph21)}</td>
-                  <td data-label="Gaji Diterima" className={cn('money font-semibold md:text-right', Number(i.thp) < 0 && 'text-destructive')}>{rupiah(i.thp)}</td>
-                  <td data-desktop><ChevronRight className="size-4 text-muted-foreground" /></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <Paged items={d.items}>{(pageRows) => (
+            <table className="rtable">
+              <thead><tr><th data-wide>NIP</th><th>Nama</th><th className="text-right">Gaji Bruto</th><th className="text-right">Potongan</th><th className="text-right">PPh21</th><th className="text-right">Gaji Diterima</th><th className="w-0" /></tr></thead>
+              <tbody>
+                {pageRows.map((i) => (
+                  <tr key={i.id} className="cursor-pointer" onClick={() => setSlip(i)}>
+                    <td data-label="NIP" data-wide data-desktop className="money text-muted-foreground">{i.nik}</td>
+                    <td data-primary><span className="flex items-center gap-3"><Avatar name={i.name} size={32} /><span><span className="block font-medium">{i.name}</span><span className="sub">{i.department ?? i.nik}</span></span></span></td>
+                    <td data-label="Gaji Bruto" className="money md:text-right">{rupiah(i.gross)}</td>
+                    <td data-label="Potongan" className="money md:text-right">{rupiah(Number(i.deductions) + Number(i.bpjs_employee))}</td>
+                    <td data-label="PPh21" className="money md:text-right">{rupiah(i.pph21)}</td>
+                    <td data-label="Gaji Diterima" className={cn('money font-semibold md:text-right', Number(i.thp) < 0 && 'text-destructive')}>{rupiah(i.thp)}</td>
+                    <td data-desktop><ChevronRight className="size-4 text-muted-foreground" /></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}</Paged>
         )}
       </Card>
       <Modal open={slip !== null} onClose={() => setSlip(null)} title="Slip gaji" size="lg"

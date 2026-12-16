@@ -9,6 +9,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { Input, NativeSelect } from '../ui/input'
 import { Label, Switch } from '../ui/misc'
 import { useOptions, type Department, type Shift } from './use-options'
+import { Paged } from '../pager'
 
 type Employee = {
   id: number; nik: string; name: string; email: string | null; role: 'admin' | 'employee'; position: string | null; phone: string | null
@@ -87,42 +88,44 @@ export function AdminEmployees() {
         {!rows ? <div className="p-5"><Skeleton rows={6} /></div> : rows.length === 0 ? (
           <EmptyState title="Tidak ada data" description="Belum ada karyawan yang cocok dengan filter." />
         ) : (
-          <div className="w-full overflow-x-auto">
-            <table className="rtable">
-              <thead><tr><th>Karyawan</th><th>Divisi &amp; jabatan</th><th data-wide>Shift</th><th>Peran</th><th>Status</th><th data-wide>Login terakhir</th><th className="w-12"><span className="sr-only">Aksi</span></th></tr></thead>
-              <tbody>
-                {rows.map((r) => (
-                  <tr key={r.id} className={r.is_active ? '' : 'opacity-60'}>
-                    <td data-primary>
-                      <div className="flex w-full items-center justify-between gap-3">
-                        <div className="flex min-w-0 items-center gap-3">
-                          <Avatar name={r.name} size={36} />
-                          <div className="min-w-0">
-                            <p className="truncate font-medium">{r.name}</p>
-                            <p className="truncate text-xs text-muted-foreground">{r.email ?? `NIK ${r.nik}`}</p>
+          <Paged items={rows}>{(pageRows) => (
+            <div className="w-full overflow-x-auto">
+              <table className="rtable">
+                <thead><tr><th>Karyawan</th><th>Divisi &amp; jabatan</th><th data-wide>Shift</th><th>Peran</th><th>Status</th><th data-wide>Login terakhir</th><th className="w-12"><span className="sr-only">Aksi</span></th></tr></thead>
+                <tbody>
+                  {pageRows.map((r) => (
+                    <tr key={r.id} className={r.is_active ? '' : 'opacity-60'}>
+                      <td data-primary>
+                        <div className="flex w-full items-center justify-between gap-3">
+                          <div className="flex min-w-0 items-center gap-3">
+                            <Avatar name={r.name} size={36} />
+                            <div className="min-w-0">
+                              <p className="truncate font-medium">{r.name}</p>
+                              <p className="truncate text-xs text-muted-foreground">{r.email ?? `NIK ${r.nik}`}</p>
+                            </div>
                           </div>
+                          <div className="md:hidden"><RowMenu r={r} onEdit={setEditing} onPassword={setPwTarget} onConfirm={(kind) => setConfirm({ kind, emp: r })} /></div>
                         </div>
-                        <div className="md:hidden"><RowMenu r={r} onEdit={setEditing} onPassword={setPwTarget} onConfirm={(kind) => setConfirm({ kind, emp: r })} /></div>
-                      </div>
-                    </td>
-                    <td data-label="Divisi"><span>{r.department ?? '—'}<span className="sub">{r.position ?? ''}</span></span></td>
-                    <td data-label="Shift" data-wide>{r.shift_name ?? <span className="text-muted-foreground">Default</span>}</td>
-                    <td data-label="Peran">
-                      <span className="inline-flex flex-wrap items-center justify-end gap-1.5 md:justify-start">
-                        <Badge tone={r.role === 'admin' ? 'primary' : 'neutral'} dot={false}>{r.role === 'admin' ? 'Admin' : 'Karyawan'}</Badge>
-                        {r.role === 'admin' && Boolean(r.can_attend) && <Badge tone="info" dot={false}>Ikut absen</Badge>}
-                      </span>
-                    </td>
-                    <td data-label="Status">{r.is_active ? <Badge tone="success">Aktif</Badge> : <Badge tone="neutral">Nonaktif</Badge>}</td>
-                    <td data-label="Login terakhir" data-wide className="text-muted-foreground">{r.last_login_at ? dateTime(r.last_login_at) : 'Belum pernah'}</td>
-                    <td data-desktop className="text-right">
-                      <RowMenu r={r} onEdit={setEditing} onPassword={setPwTarget} onConfirm={(kind) => setConfirm({ kind, emp: r })} />
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                      </td>
+                      <td data-label="Divisi"><span>{r.department ?? '—'}<span className="sub">{r.position ?? ''}</span></span></td>
+                      <td data-label="Shift" data-wide>{r.shift_name ?? <span className="text-muted-foreground">Default</span>}</td>
+                      <td data-label="Peran">
+                        <span className="inline-flex flex-wrap items-center justify-end gap-1.5 md:justify-start">
+                          <Badge tone={r.role === 'admin' ? 'primary' : 'neutral'} dot={false}>{r.role === 'admin' ? 'Admin' : 'Karyawan'}</Badge>
+                          {r.role === 'admin' && Boolean(r.can_attend) && <Badge tone="info" dot={false}>Ikut absen</Badge>}
+                        </span>
+                      </td>
+                      <td data-label="Status">{r.is_active ? <Badge tone="success">Aktif</Badge> : <Badge tone="neutral">Nonaktif</Badge>}</td>
+                      <td data-label="Login terakhir" data-wide className="text-muted-foreground">{r.last_login_at ? dateTime(r.last_login_at) : 'Belum pernah'}</td>
+                      <td data-desktop className="text-right">
+                        <RowMenu r={r} onEdit={setEditing} onPassword={setPwTarget} onConfirm={(kind) => setConfirm({ kind, emp: r })} />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}</Paged>
         )}
         {rows && rows.length > 0 && <div className="border-t px-5 py-3 text-xs text-muted-foreground">{rows.length} akun ditampilkan</div>}
       </Card>

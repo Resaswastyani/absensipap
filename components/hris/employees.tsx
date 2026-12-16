@@ -12,6 +12,7 @@ import { Input, NativeSelect, Textarea } from '../ui/input'
 import { Switch } from '../ui/misc'
 import { DL, ReqStatus, rupiah, Toolbar } from './ui'
 import { optionsFor, useMeta, type Opt } from './use-meta'
+import { Paged } from '../pager'
 
 type Emp = {
   id: number; nik: string; name: string; email: string | null; phone: string | null; is_active: number; hris_only?: number; position: string | null; department: string | null
@@ -78,33 +79,35 @@ export function EmployeeDirectory() {
         </Toolbar>
         {error && <div className="p-4"><Alert tone="danger">{error}</Alert></div>}
         {!rows ? <div className="p-5"><Skeleton rows={8} /></div> : rows.length === 0 ? <EmptyState title="Tidak ada pegawai" /> : (
-          <table className="rtable">
-            <thead><tr><th>Pegawai</th><th>Jabatan</th><th data-wide>Kantor</th><th>Status kerja</th><th data-wide>Masa kerja</th><th data-wide>Atasan</th><th className="w-0" /></tr></thead>
-            <tbody>
-              {rows.map((r) => (
-                <tr key={r.id} className="cursor-pointer" onClick={() => { window.location.href = `/hris/pegawai/${r.id}` }}>
-                  <td data-primary>
-                    <span className="flex items-center gap-3">
-                      <Avatar name={r.name} size={36} />
-                      <span className="min-w-0">
-                        <Link href={`/hris/pegawai/${r.id}`} className="block font-medium hover:underline" onClick={(e) => e.stopPropagation()}>{r.name}</Link>
-                        <span className="sub">{r.nik}{r.department ? ` · ${r.department}` : ''}{r.hris_only ? ' · Khusus HRIS' : ''}</span>
+          <Paged items={rows}>{(pageRows) => (
+            <table className="rtable">
+              <thead><tr><th>Pegawai</th><th>Jabatan</th><th data-wide>Kantor</th><th>Status kerja</th><th data-wide>Masa kerja</th><th data-wide>Atasan</th><th className="w-0" /></tr></thead>
+              <tbody>
+                {pageRows.map((r) => (
+                  <tr key={r.id} className="cursor-pointer" onClick={() => { window.location.href = `/hris/pegawai/${r.id}` }}>
+                    <td data-primary>
+                      <span className="flex items-center gap-3">
+                        <Avatar name={r.name} size={36} />
+                        <span className="min-w-0">
+                          <Link href={`/hris/pegawai/${r.id}`} className="block font-medium hover:underline" onClick={(e) => e.stopPropagation()}>{r.name}</Link>
+                          <span className="sub">{r.nik}{r.department ? ` · ${r.department}` : ''}{r.hris_only ? ' · Khusus HRIS' : ''}</span>
+                        </span>
                       </span>
-                    </span>
-                  </td>
-                  <td data-label="Jabatan">{r.jabatan ?? r.position ?? '—'}<span className="sub">{r.level ?? ''}</span></td>
-                  <td data-label="Kantor" data-wide>{r.branch ?? '—'}</td>
-                  <td data-label="Status kerja">
-                    {r.status_kerja ? <Badge tone={r.status_kerja === 'Tetap' ? 'success' : r.status_kerja === 'Kontrak' ? 'warning' : 'info'}>{r.status_kerja}</Badge> : <span className="text-muted-foreground">—</span>}
-                    {r.contract_end && <span className="sub">s.d. {shortDate(r.contract_end)}</span>}
-                  </td>
-                  <td data-label="Masa kerja" data-wide>{tenure(r.join_date) ?? '—'}</td>
-                  <td data-label="Atasan" data-wide>{r.atasan ?? '—'}</td>
-                  <td data-desktop><ChevronRight className="size-4 text-muted-foreground" /></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+                    </td>
+                    <td data-label="Jabatan">{r.jabatan ?? r.position ?? '—'}<span className="sub">{r.level ?? ''}</span></td>
+                    <td data-label="Kantor" data-wide>{r.branch ?? '—'}</td>
+                    <td data-label="Status kerja">
+                      {r.status_kerja ? <Badge tone={r.status_kerja === 'Tetap' ? 'success' : r.status_kerja === 'Kontrak' ? 'warning' : 'info'}>{r.status_kerja}</Badge> : <span className="text-muted-foreground">—</span>}
+                      {r.contract_end && <span className="sub">s.d. {shortDate(r.contract_end)}</span>}
+                    </td>
+                    <td data-label="Masa kerja" data-wide>{tenure(r.join_date) ?? '—'}</td>
+                    <td data-label="Atasan" data-wide>{r.atasan ?? '—'}</td>
+                    <td data-desktop><ChevronRight className="size-4 text-muted-foreground" /></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}</Paged>
         )}
       </Card>
     </div>

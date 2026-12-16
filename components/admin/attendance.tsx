@@ -10,6 +10,7 @@ import { Button as UIButton } from '../ui/button'
 import { Input, NativeSelect } from '../ui/input'
 import { Tip } from '../ui/misc'
 import { useOptions } from './use-options'
+import { Paged } from '../pager'
 
 type Row = {
   user_id: number; nik: string; name: string; position: string | null; department: string | null; shift_name: string | null
@@ -102,36 +103,38 @@ export function AdminAttendance() {
         {!filtered ? <div className="p-5"><Skeleton rows={6} /></div> : filtered.length === 0 ? (
           <EmptyState title="Tidak ada data" description="Tidak ada karyawan yang cocok dengan filter." />
         ) : (
-          <div className="w-full overflow-x-auto">
-            <table className="rtable">
-              <thead><tr><th>Karyawan</th><th>Divisi</th><th>Masuk</th><th>Pulang</th><th data-wide>Durasi</th><th>Status</th><th data-wide>Lokasi</th><th className="text-right">Aksi</th></tr></thead>
-              <tbody>
-                {filtered.map((r) => (
-                  <tr key={r.user_id}>
-                    <td data-primary>
-                      <div className="flex min-w-0 items-center gap-3">
-                        <Avatar name={r.name} size={34} />
-                        <div className="min-w-0"><p className="truncate font-medium">{r.name}</p><p className="truncate text-xs text-muted-foreground">NIK {r.nik}</p></div>
-                      </div>
-                    </td>
-                    <td data-label="Divisi"><span>{r.department ?? '—'}<span className="sub">{r.shift_name ?? ''}</span></span></td>
-                    <td data-label="Masuk" className="tabular-nums">{hm(r.check_in_at)}</td>
-                    <td data-label="Pulang" className="tabular-nums">{hm(r.check_out_at)}</td>
-                    <td data-label="Durasi" data-wide className="tabular-nums">{r.check_in_at && !r.check_out_at ? 'Berjalan' : duration(r.check_in_at, r.check_out_at)}</td>
-                    <td data-label="Status"><span className="inline-flex items-center gap-2">{r.status ? <StatusBadge status={r.status} /> : <StatusBadge status="belum" />}{Number(r.late_minutes) > 0 && <span className="text-xs text-muted-foreground">{r.late_minutes} mnt</span>}</span></td>
-                    <td data-label="Lokasi" data-wide className="text-muted-foreground">{r.location_name ? <span className="inline-block max-w-56 truncate align-middle" title={r.location_name}>{r.location_name}<span className="sub">{r.check_in_distance_m} m dari titik</span></span> : r.note ?? '—'}</td>
-                    <td data-label="Aksi" className="text-right">
-                      <div className="inline-flex gap-0.5">
-                        {r.id && Boolean(r.has_in_photo) && <Tip label="Foto masuk"><Button variant="ghost" size="icon-sm" aria-label={`Foto masuk ${r.name}`} onClick={() => setPhoto({ id: r.id!, kind: 'in', name: r.name })}><ImageIcon /></Button></Tip>}
-                        {r.id && Boolean(r.has_out_photo) && <Tip label="Foto pulang"><Button variant="ghost" size="icon-sm" aria-label={`Foto pulang ${r.name}`} onClick={() => setPhoto({ id: r.id!, kind: 'out', name: r.name })}><ImageIcon className="-scale-x-100" /></Button></Tip>}
-                        <Tip label="Koreksi"><Button variant="ghost" size="icon-sm" aria-label={`Koreksi absensi ${r.name}`} onClick={() => setEditing(r)}><Pencil /></Button></Tip>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <Paged items={filtered}>{(pageRows) => (
+            <div className="w-full overflow-x-auto">
+              <table className="rtable">
+                <thead><tr><th>Karyawan</th><th>Divisi</th><th>Masuk</th><th>Pulang</th><th data-wide>Durasi</th><th>Status</th><th data-wide>Lokasi</th><th className="text-right">Aksi</th></tr></thead>
+                <tbody>
+                  {pageRows.map((r) => (
+                    <tr key={r.user_id}>
+                      <td data-primary>
+                        <div className="flex min-w-0 items-center gap-3">
+                          <Avatar name={r.name} size={34} />
+                          <div className="min-w-0"><p className="truncate font-medium">{r.name}</p><p className="truncate text-xs text-muted-foreground">NIK {r.nik}</p></div>
+                        </div>
+                      </td>
+                      <td data-label="Divisi"><span>{r.department ?? '—'}<span className="sub">{r.shift_name ?? ''}</span></span></td>
+                      <td data-label="Masuk" className="tabular-nums">{hm(r.check_in_at)}</td>
+                      <td data-label="Pulang" className="tabular-nums">{hm(r.check_out_at)}</td>
+                      <td data-label="Durasi" data-wide className="tabular-nums">{r.check_in_at && !r.check_out_at ? 'Berjalan' : duration(r.check_in_at, r.check_out_at)}</td>
+                      <td data-label="Status"><span className="inline-flex items-center gap-2">{r.status ? <StatusBadge status={r.status} /> : <StatusBadge status="belum" />}{Number(r.late_minutes) > 0 && <span className="text-xs text-muted-foreground">{r.late_minutes} mnt</span>}</span></td>
+                      <td data-label="Lokasi" data-wide className="text-muted-foreground">{r.location_name ? <span className="inline-block max-w-56 truncate align-middle" title={r.location_name}>{r.location_name}<span className="sub">{r.check_in_distance_m} m dari titik</span></span> : r.note ?? '—'}</td>
+                      <td data-label="Aksi" className="text-right">
+                        <div className="inline-flex gap-0.5">
+                          {r.id && Boolean(r.has_in_photo) && <Tip label="Foto masuk"><Button variant="ghost" size="icon-sm" aria-label={`Foto masuk ${r.name}`} onClick={() => setPhoto({ id: r.id!, kind: 'in', name: r.name })}><ImageIcon /></Button></Tip>}
+                          {r.id && Boolean(r.has_out_photo) && <Tip label="Foto pulang"><Button variant="ghost" size="icon-sm" aria-label={`Foto pulang ${r.name}`} onClick={() => setPhoto({ id: r.id!, kind: 'out', name: r.name })}><ImageIcon className="-scale-x-100" /></Button></Tip>}
+                          <Tip label="Koreksi"><Button variant="ghost" size="icon-sm" aria-label={`Koreksi absensi ${r.name}`} onClick={() => setEditing(r)}><Pencil /></Button></Tip>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}</Paged>
         )}
       </Card>
 

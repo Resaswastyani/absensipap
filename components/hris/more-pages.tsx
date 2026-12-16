@@ -13,6 +13,7 @@ import { Switch } from '../ui/misc'
 import { CrudTable } from './crud'
 import { rupiah, Toolbar, useUrlState } from './ui'
 import { optionsFor, useMeta } from './use-meta'
+import { Paged } from '../pager'
 
 type R = Record<string, unknown> & { id: number }
 const thisYear = () => String(new Date().getFullYear())
@@ -103,17 +104,19 @@ export function NipPage() {
       </div>
       <Card flush title="Pegawai belum ber-NIP">
         {!d ? <div className="p-5"><Skeleton rows={4} /></div> : d.pending.length === 0 ? <EmptyState icon={<BadgeCheck />} title="Semua pegawai aktif sudah punya NIP" /> : (
-          <div className="overflow-x-auto"><table className="rtable">
-            <thead><tr><th className="w-0"><input type="checkbox" aria-label="Pilih semua" className="size-4 accent-[var(--primary)]" checked={pick.length === d.pending.length}
-              onChange={(e) => setPick(e.target.checked ? d.pending.map((p) => p.id) : [])} /></th><th>Nama</th><th>Divisi</th><th>Bergabung</th><th>NIK akun</th></tr></thead>
-            <tbody>{d.pending.map((p) => (
-              <tr key={p.id}>
-                <td><input type="checkbox" aria-label={`Pilih ${p.name}`} className="size-4 accent-[var(--primary)]" checked={pick.includes(p.id)} onChange={(e) => setPick(e.target.checked ? [...pick, p.id] : pick.filter((x) => x !== p.id))} /></td>
-                <td data-primary className="font-medium">{String(p.name)}</td><td data-label="Divisi">{String(p.department ?? '—')}</td>
-                <td data-label="Bergabung">{p.join_date ? shortDate(String(p.join_date)) : '—'}</td><td data-label="NIK akun" className="money text-muted-foreground">{String(p.nik)}</td>
-              </tr>
-            ))}</tbody>
-          </table></div>
+          <Paged items={d.pending}>{(pageRows) => (
+            <div className="overflow-x-auto"><table className="rtable">
+              <thead><tr><th className="w-0"><input type="checkbox" aria-label="Pilih semua" className="size-4 accent-[var(--primary)]" checked={pick.length === d.pending.length}
+                onChange={(e) => setPick(e.target.checked ? d.pending.map((p) => p.id) : [])} /></th><th>Nama</th><th>Divisi</th><th>Bergabung</th><th>NIK akun</th></tr></thead>
+              <tbody>{pageRows.map((p) => (
+                <tr key={p.id}>
+                  <td><input type="checkbox" aria-label={`Pilih ${p.name}`} className="size-4 accent-[var(--primary)]" checked={pick.includes(p.id)} onChange={(e) => setPick(e.target.checked ? [...pick, p.id] : pick.filter((x) => x !== p.id))} /></td>
+                  <td data-primary className="font-medium">{String(p.name)}</td><td data-label="Divisi">{String(p.department ?? '—')}</td>
+                  <td data-label="Bergabung">{p.join_date ? shortDate(String(p.join_date)) : '—'}</td><td data-label="NIK akun" className="money text-muted-foreground">{String(p.nik)}</td>
+                </tr>
+              ))}</tbody>
+            </table></div>
+          )}</Paged>
         )}
       </Card>
     </div>
@@ -263,26 +266,28 @@ export function SalariesPage() {
           </div>}
         </Toolbar>
         {!rows ? <div className="p-5"><Skeleton rows={6} /></div> : (
-          <div className="overflow-x-auto"><table className="rtable">
-            <thead><tr><th>NIP</th><th>Nama</th>{tab === 'gaji' ? <><th>Gaji pokok</th><th>Tunjangan tetap</th><th data-wide>Upah BPJS Kes / TK</th><th>BPJS</th><th data-wide>PTKP</th></> : <><th data-wide>Status kerja</th><th>Struktur gaji</th><th>Ikut payroll</th></>}</tr></thead>
-            <tbody>{list.map((r) => (
-              <tr key={r.user_id}>
-                <td data-label="NIP" className="money text-muted-foreground">{r.nik}</td>
-                <td data-primary><Link href={`/hris/pegawai/${r.user_id}`} className="font-medium hover:underline">{r.name}</Link><span className="sub">{r.department ?? r.jabatan ?? ''}</span></td>
-                {tab === 'gaji' ? <>
-                  <td data-label="Gaji pokok" className="money">{r.has_salary ? rupiah(r.base_salary) : <span className="text-muted-foreground">Belum diisi</span>}</td>
-                  <td data-label="Tunjangan" className="money">{r.has_salary ? rupiah(r.tunjangan) : '—'}</td>
-                  <td data-label="Upah BPJS" data-wide className="money text-xs">{r.bpjs_kes_base != null || r.bpjs_tk_base != null ? `${rupiah(r.bpjs_kes_base ?? 0)} / ${rupiah(r.bpjs_tk_base ?? 0)}` : 'Ikut gaji'}</td>
-                  <td data-label="BPJS">{yesNo(r.has_salary && r.bpjs_enabled)}</td>
-                  <td data-label="PTKP" data-wide>{r.ptkp_status ?? 'TK/0'}</td>
-                </> : <>
-                  <td data-label="Status" data-wide>{r.status_kerja ?? '—'}</td>
-                  <td data-label="Struktur">{r.has_salary ? <Badge tone="success">Ada</Badge> : <Badge>Belum</Badge>}</td>
-                  <td data-label="Ikut payroll"><Switch aria-label={`Ikut payroll ${r.name}`} checked={Boolean(r.has_salary && r.in_payroll)} onCheckedChange={(c: boolean) => toggle([r.user_id], c)} /></td>
-                </>}
-              </tr>
-            ))}</tbody>
-          </table></div>
+          <Paged items={list}>{(pageRows) => (
+            <div className="overflow-x-auto"><table className="rtable">
+              <thead><tr><th>NIP</th><th>Nama</th>{tab === 'gaji' ? <><th>Gaji pokok</th><th>Tunjangan tetap</th><th data-wide>Upah BPJS Kes / TK</th><th>BPJS</th><th data-wide>PTKP</th></> : <><th data-wide>Status kerja</th><th>Struktur gaji</th><th>Ikut payroll</th></>}</tr></thead>
+              <tbody>{pageRows.map((r) => (
+                <tr key={r.user_id}>
+                  <td data-label="NIP" className="money text-muted-foreground">{r.nik}</td>
+                  <td data-primary><Link href={`/hris/pegawai/${r.user_id}`} className="font-medium hover:underline">{r.name}</Link><span className="sub">{r.department ?? r.jabatan ?? ''}</span></td>
+                  {tab === 'gaji' ? <>
+                    <td data-label="Gaji pokok" className="money">{r.has_salary ? rupiah(r.base_salary) : <span className="text-muted-foreground">Belum diisi</span>}</td>
+                    <td data-label="Tunjangan" className="money">{r.has_salary ? rupiah(r.tunjangan) : '—'}</td>
+                    <td data-label="Upah BPJS" data-wide className="money text-xs">{r.bpjs_kes_base != null || r.bpjs_tk_base != null ? `${rupiah(r.bpjs_kes_base ?? 0)} / ${rupiah(r.bpjs_tk_base ?? 0)}` : 'Ikut gaji'}</td>
+                    <td data-label="BPJS">{yesNo(r.has_salary && r.bpjs_enabled)}</td>
+                    <td data-label="PTKP" data-wide>{r.ptkp_status ?? 'TK/0'}</td>
+                  </> : <>
+                    <td data-label="Status" data-wide>{r.status_kerja ?? '—'}</td>
+                    <td data-label="Struktur">{r.has_salary ? <Badge tone="success">Ada</Badge> : <Badge>Belum</Badge>}</td>
+                    <td data-label="Ikut payroll"><Switch aria-label={`Ikut payroll ${r.name}`} checked={Boolean(r.has_salary && r.in_payroll)} onCheckedChange={(c: boolean) => toggle([r.user_id], c)} /></td>
+                  </>}
+                </tr>
+              ))}</tbody>
+            </table></div>
+          )}</Paged>
         )}
       </Card>
     </div>
@@ -311,22 +316,24 @@ export function ClaimBalancePage({ canSetup }: { canSetup: boolean }) {
       {tab === 'monitoring' ? (
         <Card flush>
           {!d ? <div className="p-5"><Skeleton rows={6} /></div> : d.categories.length === 0 ? <EmptyState icon={<ReceiptText />} title="Belum ada plafon maupun klaim di tahun ini" description="Atur plafon di tab Pengaturan plafon." /> : (
-            <div className="overflow-x-auto"><table className="rtable">
-              <thead><tr><th>NIP</th><th>Nama</th>{d.categories.map((c) => <th key={c}>{c}<span className="block text-[11px] font-normal text-muted-foreground">terpakai / plafon</span></th>)}</tr></thead>
-              <tbody>{d.rows.map((r) => (
-                <tr key={r.id}>
-                  <td data-label="NIP" className="money text-muted-foreground">{r.nik}</td>
-                  <td data-primary className="font-medium">{r.name}<span className="sub">{r.department ?? ''}</span></td>
-                  {r.items.map((it) => (
-                    <td key={it.category} data-label={it.category} className="money text-sm">
-                      <span className={cn(it.remaining != null && it.remaining < 0 && 'text-destructive')}>{rupiah(it.used)}</span>
-                      <span className="text-muted-foreground"> / {it.quota == null ? '∞' : rupiah(it.quota)}</span>
-                      {it.pending > 0 && <span className="block text-[11px] text-warning">+{rupiah(it.pending)} menunggu</span>}
-                    </td>
-                  ))}
-                </tr>
-              ))}</tbody>
-            </table></div>
+            <Paged items={d.rows}>{(pageRows) => (
+              <div className="overflow-x-auto"><table className="rtable">
+                <thead><tr><th>NIP</th><th>Nama</th>{d.categories.map((c) => <th key={c}>{c}<span className="block text-[11px] font-normal text-muted-foreground">terpakai / plafon</span></th>)}</tr></thead>
+                <tbody>{pageRows.map((r) => (
+                  <tr key={r.id}>
+                    <td data-label="NIP" className="money text-muted-foreground">{r.nik}</td>
+                    <td data-primary className="font-medium">{r.name}<span className="sub">{r.department ?? ''}</span></td>
+                    {r.items.map((it) => (
+                      <td key={it.category} data-label={it.category} className="money text-sm">
+                        <span className={cn(it.remaining != null && it.remaining < 0 && 'text-destructive')}>{rupiah(it.used)}</span>
+                        <span className="text-muted-foreground"> / {it.quota == null ? '∞' : rupiah(it.quota)}</span>
+                        {it.pending > 0 && <span className="block text-[11px] text-warning">+{rupiah(it.pending)} menunggu</span>}
+                      </td>
+                    ))}
+                  </tr>
+                ))}</tbody>
+              </table></div>
+            )}</Paged>
           )}
         </Card>
       ) : (
@@ -404,15 +411,17 @@ export function TrainingPage() {
           ]} />
       ) : (
         <Card flush>
-          <div className="overflow-x-auto"><table className="rtable">
-            <thead><tr><th>Pegawai</th><th>Pelatihan</th><th>Selesai</th><th>Jam belajar</th><th data-wide>Terakhir</th></tr></thead>
-            <tbody>{perPerson.map((p) => (
-              <tr key={p.id}><td data-primary className="font-medium">{p.name}<span className="sub">{p.department ?? ''}</span></td>
-                <td data-label="Pelatihan">{p.n}</td><td data-label="Selesai">{p.done}</td>
-                <td data-label="Jam" className={cn('money', p.hours === 0 && 'text-muted-foreground')}>{p.hours.toLocaleString('id-ID')}</td>
-                <td data-label="Terakhir" data-wide>{p.last ? shortDate(p.last) : '—'}</td></tr>
-            ))}</tbody>
-          </table></div>
+          <Paged items={perPerson}>{(pageRows) => (
+            <div className="overflow-x-auto"><table className="rtable">
+              <thead><tr><th>Pegawai</th><th>Pelatihan</th><th>Selesai</th><th>Jam belajar</th><th data-wide>Terakhir</th></tr></thead>
+              <tbody>{pageRows.map((p) => (
+                <tr key={p.id}><td data-primary className="font-medium">{p.name}<span className="sub">{p.department ?? ''}</span></td>
+                  <td data-label="Pelatihan">{p.n}</td><td data-label="Selesai">{p.done}</td>
+                  <td data-label="Jam" className={cn('money', p.hours === 0 && 'text-muted-foreground')}>{p.hours.toLocaleString('id-ID')}</td>
+                  <td data-label="Terakhir" data-wide>{p.last ? shortDate(p.last) : '—'}</td></tr>
+              ))}</tbody>
+            </table></div>
+          )}</Paged>
         </Card>
       )}
     </div>
@@ -517,16 +526,18 @@ export function DevicesPage() {
           <Alert tone="info">Mesin mengirim ke alamat <span className="font-mono text-xs">https://absensi.pandawaamerta.co.id/iclock</span>. Data jam absen dari mesin belum ditulis otomatis ke absensi; gunakan menu Upload absensi untuk memasukkan rekap mesin.</Alert>
           <Card flush title="Status mesin">
             {!rows ? <div className="p-5"><Skeleton rows={3} /></div> : rows.length === 0 ? <EmptyState icon={<Fingerprint />} title="Belum ada mesin yang terhubung" description="Mesin akan muncul otomatis begitu menghubungi server." /> : (
-              <div className="overflow-x-auto"><table className="rtable">
-                <thead><tr><th>Mesin</th><th>Status</th><th>Terakhir terhubung</th><th data-wide>IP</th><th data-wide>Koneksi</th></tr></thead>
-                <tbody>{rows.map((r) => (
-                  <tr key={r.id}><td data-primary className="font-medium">{String(r.name ?? r.serial)}<span className="sub">{String(r.serial)}{r.location ? ` · ${r.location}` : ''}</span></td>
-                    <td data-label="Status">{online(r) ? <Badge tone="success">Online</Badge> : <Badge tone="warning">Offline</Badge>}</td>
-                    <td data-label="Terakhir">{r.last_seen ? dateTime(String(r.last_seen)) : '—'}</td>
-                    <td data-label="IP" data-wide className="money text-xs">{String(r.last_ip ?? '—')}</td>
-                    <td data-label="Koneksi" data-wide>{Number(r.hits ?? 0).toLocaleString('id-ID')}×</td></tr>
-                ))}</tbody>
-              </table></div>
+              <Paged items={rows}>{(pageRows) => (
+                <div className="overflow-x-auto"><table className="rtable">
+                  <thead><tr><th>Mesin</th><th>Status</th><th>Terakhir terhubung</th><th data-wide>IP</th><th data-wide>Koneksi</th></tr></thead>
+                  <tbody>{pageRows.map((r) => (
+                    <tr key={r.id}><td data-primary className="font-medium">{String(r.name ?? r.serial)}<span className="sub">{String(r.serial)}{r.location ? ` · ${r.location}` : ''}</span></td>
+                      <td data-label="Status">{online(r) ? <Badge tone="success">Online</Badge> : <Badge tone="warning">Offline</Badge>}</td>
+                      <td data-label="Terakhir">{r.last_seen ? dateTime(String(r.last_seen)) : '—'}</td>
+                      <td data-label="IP" data-wide className="money text-xs">{String(r.last_ip ?? '—')}</td>
+                      <td data-label="Koneksi" data-wide>{Number(r.hits ?? 0).toLocaleString('id-ID')}×</td></tr>
+                  ))}</tbody>
+                </table></div>
+              )}</Paged>
             )}
           </Card>
         </>
