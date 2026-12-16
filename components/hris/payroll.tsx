@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { ArrowLeft, Calculator, ChevronDown, ChevronRight, Download, FileSpreadsheet, FileText, Landmark, Lock, MinusCircle, Printer, ReceiptText, RotateCcw, ShieldCheck, Trash2, Users, Wallet } from 'lucide-react'
 import { api, errorMessage } from '@/lib/client'
-import { dateTime, shortDate } from '@/lib/format'
+import { dateTime, shortDate, statusText } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { Alert, Avatar, Button, Card, ConfirmDialog, EmptyState, Field, Modal, PageHeader, Skeleton, StatCard, Tabs, useToast } from '../kit'
 import { Input, NativeSelect } from '../ui/input'
@@ -12,9 +12,7 @@ import { CrudTable } from './crud'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '../ui/dropdown-menu'
 import { periodLabel, ReqStatus, rupiah, thisMonth, useUrlState } from './ui'
 import { Paged } from '../pager'
-import { STATUS_LABEL as STL } from '@/lib/format'
 import { ActionButton, RowActions } from '../row-actions'
-const stLabel = (v: unknown) => (v == null || v === '' ? null : (STL[String(v)] ?? String(v).charAt(0).toUpperCase() + String(v).slice(1)))
 
 type Totals = { pegawai: number; gross: number; potongan: number; bpjs_pegawai: number; bpjs_perusahaan: number; pph21: number; thp: number }
 type Run = { id: number; period: string; kind: 'gaji' | 'thr' | 'bonus'; status: string; pay_date: string | null; totals: Totals | null; created_at: string; updated_at: string; created_by_name: string | null }
@@ -73,7 +71,7 @@ export function PayrollPage() {
       {tab === 'proses' && (
         <Card flush>
           {!shown ? <div className="p-5"><Skeleton rows={5} /></div> : shown.length === 0 ? <EmptyState icon={<Calculator />} title="Belum ada payroll" description="Lengkapi gaji pokok pegawai di menu Pegawai → Payroll, lalu klik Proses payroll." /> : (
-            <Paged items={shown} filters={[{ label: 'Jenis', get: (r) => r.kind.toUpperCase() }, { label: 'Status', get: (r) => stLabel(r.status) }, { label: 'Tahun', get: (r) => r.period.slice(0, 4) }]}>{(pageRows) => (
+            <Paged items={shown} filters={[{ label: 'Jenis', get: (r) => r.kind.toUpperCase() }, { label: 'Status', get: (r) => statusText(r.status) }, { label: 'Tahun', get: (r) => r.period.slice(0, 4) }]}>{(pageRows) => (
               <table className="rtable">
                 <thead><tr><th>Periode</th><th>Pegawai</th><th>Total THP</th><th data-wide>Diperbarui</th><th>Status</th><th className="w-0" /></tr></thead>
                 <tbody>

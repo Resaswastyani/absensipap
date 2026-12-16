@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Search, SearchX, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { Input, NativeSelect } from './ui/input'
 
 export const PAGE_SIZES = [10, 25, 50, 100] as const
 
@@ -63,17 +64,16 @@ export function Pager<T>({ p, className, label = 'data' }: { p: Paged<T>; classN
     const box = ref.current?.parentElement
     if (box && box.getBoundingClientRect().top < 0) box.scrollIntoView({ block: 'start', behavior: 'smooth' })
   }
-  const btn = 'grid size-8 shrink-0 place-items-center rounded-md text-sm tabular-nums transition-colors hover:bg-muted disabled:pointer-events-none disabled:opacity-40'
+  const btn = 'grid size-8 shrink-0 place-items-center rounded-md text-sm tabular-nums text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-40'
   return (
-    <div ref={ref} data-noprint className={cn('flex flex-col-reverse items-center gap-3 border-t px-4 py-3 text-sm sm:flex-row sm:justify-between', className)}>
+    <div ref={ref} data-noprint className={cn('flex flex-col-reverse items-center gap-3 border-t px-4 py-3 text-sm sm:flex-row sm:justify-between sm:px-5', className)}>
       <div className="flex items-center gap-3 text-muted-foreground">
         <span className="tabular-nums">{p.from.toLocaleString('id-ID')}–{p.to.toLocaleString('id-ID')} dari {p.total.toLocaleString('id-ID')} {label}</span>
         <label className="hidden items-center gap-1.5 sm:flex">
           <span className="sr-only">Baris per halaman</span>
-          <select value={p.size} onChange={(e) => p.setSize(Number(e.target.value))}
-            className="h-8 rounded-md border bg-background px-2 text-sm text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
+          <NativeSelect value={p.size} onChange={(e) => p.setSize(Number(e.target.value))} className="h-8 w-auto text-foreground">
             {PAGE_SIZES.map((s) => <option key={s} value={s}>{s} / halaman</option>)}
-          </select>
+          </NativeSelect>
         </label>
       </div>
       {p.pages > 1 && (
@@ -83,7 +83,7 @@ export function Pager<T>({ p, className, label = 'data' }: { p: Paged<T>; classN
           {pageItems(p.page, p.pages).map((n, i) => n === '…'
             ? <span key={`e${i}`} className="grid size-8 place-items-center text-muted-foreground">…</span>
             : <button key={n} type="button" onClick={() => go(n)} aria-current={n === p.page ? 'page' : undefined}
-                className={cn(btn, 'w-auto min-w-8 px-1.5', n === p.page && 'bg-primary font-semibold text-primary-foreground hover:bg-primary')}>{n}</button>)}
+                className={cn(btn, 'w-auto min-w-8 px-1.5', n === p.page && 'bg-primary font-semibold text-primary-foreground shadow-xs hover:bg-primary hover:text-primary-foreground')}>{n}</button>)}
           <button type="button" className={btn} onClick={() => go(p.page + 1)} disabled={p.page === p.pages} aria-label="Berikutnya"><ChevronRight className="size-4" /></button>
           <button type="button" className={cn(btn, 'hidden sm:grid')} onClick={() => go(p.pages)} disabled={p.page === p.pages} aria-label="Halaman terakhir"><ChevronsRight className="size-4" /></button>
         </nav>
@@ -127,34 +127,42 @@ export function Paged<T>({ items, size, resetKey, label, children, search = true
     })
   }, [items, q, sel, search, filters])
   const active = !!q || Object.values(sel).some(Boolean)
+  const clear = () => { setQ(''); setSel({}) }
   const p = usePaged(shown, { size, resetKey: `${String(resetKey)}|${q}|${JSON.stringify(sel)}` })
   const showBar = (search !== false || (filters?.length ?? 0) > 0 || toolbar) && items.length > 0
   return (
     <>
       {showBar && (
-        <div data-noprint className="grid grid-cols-[minmax(0,1fr)] gap-2 border-b px-4 py-3 sm:flex sm:flex-wrap sm:items-center">
+        <div data-noprint className="flex flex-col gap-2.5 border-b px-4 py-3 sm:px-5 md:flex-row md:flex-wrap md:items-center">
           {search !== false && (
-            <label className="relative block sm:w-72">
+            <label className="relative block md:w-72 lg:w-80">
               <span className="sr-only">{placeholder}</span>
               <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-              <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={placeholder}
-                className="h-9 w-full rounded-md border bg-background pr-3 pl-9 text-sm outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring" />
+              <Input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={placeholder} className="h-9 pl-9" />
             </label>
           )}
-          {(filters ?? []).map((f, i) => (
-            <select key={f.label} aria-label={f.label} value={sel[i] ?? ''} onChange={(e) => setSel((s) => ({ ...s, [i]: e.target.value }))}
-              className={cn('h-9 rounded-md border bg-background px-2.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring sm:max-w-56', sel[i] ? 'border-primary/60 text-foreground' : 'text-muted-foreground')}>
-              <option value="">{f.all ?? `Semua ${f.label.toLowerCase()}`}</option>
-              {opts[i]?.map(([v, n]) => <option key={v} value={v}>{v} ({n})</option>)}
-            </select>
-          ))}
-          {toolbar}
-          {active && (
-            <button type="button" onClick={() => { setQ(''); setSel({}) }} className="inline-flex h-9 items-center gap-1.5 rounded-md px-2.5 text-sm text-muted-foreground hover:bg-muted hover:text-foreground">
-              <X className="size-4" /> Reset
-            </button>
-          )}
-          <span className="text-sm text-muted-foreground tabular-nums sm:ml-auto">{active ? `${shown.length.toLocaleString('id-ID')} dari ${items.length.toLocaleString('id-ID')}` : `${items.length.toLocaleString('id-ID')}`} {label ?? 'data'}</span>
+          {(filters?.length || toolbar) ? (
+            <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap md:contents">
+              {(filters ?? []).map((f, i) => (
+                <NativeSelect key={f.label} aria-label={f.label} value={sel[i] ?? ''} onChange={(e) => setSel((s) => ({ ...s, [i]: e.target.value }))}
+                  className={cn('h-9 min-w-0 sm:w-auto sm:max-w-56', sel[i] ? 'border-primary/50 bg-primary/5 text-foreground' : 'text-muted-foreground')}>
+                  <option value="">{f.all ?? `Semua ${f.label.toLowerCase()}`}</option>
+                  {opts[i]?.map(([v, n]) => <option key={v} value={v}>{v} ({n})</option>)}
+                </NativeSelect>
+              ))}
+              {toolbar}
+            </div>
+          ) : null}
+          <div className="flex items-center justify-between gap-2 md:ml-auto md:justify-end">
+            {active && (
+              <button type="button" onClick={clear} className="inline-flex h-8 items-center gap-1.5 rounded-md px-2 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">
+                <X className="size-4" /> Reset
+              </button>
+            )}
+            <span className="ml-auto text-sm text-muted-foreground tabular-nums md:ml-0">
+              {active ? <><b className="font-semibold text-foreground">{shown.length.toLocaleString('id-ID')}</b> dari {items.length.toLocaleString('id-ID')}</> : items.length.toLocaleString('id-ID')} {label ?? 'data'}
+            </span>
+          </div>
         </div>
       )}
       {shown.length === 0 && items.length > 0 ? (
@@ -162,7 +170,7 @@ export function Paged<T>({ items, size, resetKey, label, children, search = true
           <span className="grid size-11 place-items-center rounded-xl bg-muted text-muted-foreground"><SearchX className="size-5" /></span>
           <p className="font-medium">Tidak ada data yang cocok</p>
           <p className="text-sm text-muted-foreground">Ubah kata kunci atau filter.</p>
-          <button type="button" onClick={() => { setQ(''); setSel({}) }} className="mt-1 text-sm font-medium text-primary hover:underline">Hapus pencarian &amp; filter</button>
+          <button type="button" onClick={clear} className="mt-1 text-sm font-medium text-primary hover:underline">Hapus pencarian &amp; filter</button>
         </div>
       ) : children(p.rows)}
       <Pager p={p} label={label} />

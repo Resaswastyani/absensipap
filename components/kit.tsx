@@ -70,7 +70,7 @@ export function StatCard({ label, value, unit, icon, tone = 'primary', hint, cla
 
 export function Badge({ tone = 'neutral', children, dot = true, className }: { tone?: Tone; children: ReactNode; dot?: boolean; className?: string }) {
   return (
-    <span className={cn('inline-flex h-6 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium whitespace-nowrap', TONE[tone], className)}>
+    <span className={cn('inline-flex h-6 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium whitespace-nowrap ring-1 ring-current/15 ring-inset', TONE[tone], className)}>
       {dot && <span className="size-1.5 rounded-full bg-current" />}
       {children}
     </span>
@@ -166,7 +166,6 @@ export function Modal({ open, onClose, title, description, children, footer, siz
         showClose={dismissible}
         onInteractOutside={(e) => { if (!dismissible) e.preventDefault() }}
         onEscapeKeyDown={(e) => { if (!dismissible) e.preventDefault() }}
-        aria-describedby={description ? undefined : undefined}
       >
         <div className="px-5 pt-5 pr-12 sm:px-6 sm:pt-6">
           <DialogTitle className="text-lg font-semibold">{title}</DialogTitle>

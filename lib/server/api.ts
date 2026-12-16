@@ -5,8 +5,7 @@ import { canAttend, canMenu, getCurrentUser, type CurrentUser } from './auth'
 import type { HrMenu } from '../hris/menus'
 import { execute } from './db'
 import type { Role } from '../session-token'
-import { detectDevice } from './device'
-import { currentRequest, requestContext, type RequestContext } from './request-context'
+import { contextFrom, currentRequest, requestContext } from './request-context'
 
 export class ApiError extends Error {
   constructor(public status: number, message: string) {
@@ -63,7 +62,7 @@ type Handler<P> = (ctx: Ctx<P>) => Promise<Response>
 // 'attendee' = karyawan, atau admin yang juga ditandai sebagai karyawan (bisa absen).
 // { menu } = admin atau pegawai yang role HRIS-nya memuat menu tersebut.
 export function route<P = Record<string, string>>(roles: Role[] | 'any' | 'attendee' | { menu: HrMenu }, handler: Handler<P>) {
-  return async (req: NextRequest, context: { params: Promise<P> }) => requestContext.run(contextOf(req), async () => {
+  return async (req: NextRequest, context: { params: Promise<P> }) => requestContext.run(contextFrom(req.method, req.nextUrl.pathname, req.headers), async () => {
     try {
       assertSameOrigin(req)
       const user = await getCurrentUser()
@@ -82,10 +81,6 @@ export function route<P = Record<string, string>>(roles: Role[] | 'any' | 'atten
       return handleError(error)
     }
   })
-}
-
-function contextOf(req: NextRequest): RequestContext {
-  return { method: req.method, path: req.nextUrl.pathname, userAgent: (req.headers.get('user-agent') ?? '').slice(0, 400), device: detectDevice(req.headers), audited: false }
 }
 
 /**
@@ -107,7 +102,7 @@ async function autoAudit(req: NextRequest, userId: number, status: number, ip: s
 }
 
 export function publicRoute(handler: (req: NextRequest) => Promise<Response>) {
-  return async (req: NextRequest) => requestContext.run(contextOf(req), async () => {
+  return async (req: NextRequest) => requestContext.run(contextFrom(req.method, req.nextUrl.pathname, req.headers), async () => {
     try {
       assertSameOrigin(req)
       return await handler(req)

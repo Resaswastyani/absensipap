@@ -86,9 +86,9 @@ export function thisMonth() {
 /** Label-nilai ringkas untuk detail. */
 export function DL({ items, cols = 2 }: { items: [string, ReactNode][]; cols?: 1 | 2 | 3 }) {
   return (
-    <dl className={cn('grid grid-cols-1 gap-x-6 gap-y-3.5', cols >= 2 && 'sm:grid-cols-2', cols === 3 && 'lg:grid-cols-3')}>
+    <dl className={cn('grid grid-cols-1 gap-x-8', cols >= 2 && 'sm:grid-cols-2', cols === 3 && 'lg:grid-cols-3')}>
       {items.map(([k, v]) => (
-        <div key={k} className="min-w-0">
+        <div key={k} className="min-w-0 border-b border-dashed py-2.5">
           <dt className="text-xs text-muted-foreground">{k}</dt>
           <dd className="mt-0.5 text-sm font-medium break-words">{v === null || v === undefined || v === '' ? '—' : v}</dd>
         </div>
@@ -99,7 +99,7 @@ export function DL({ items, cols = 2 }: { items: [string, ReactNode][]; cols?: 1
 
 /** Toolbar filter di atas tabel. */
 export function Toolbar({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={cn('grid gap-3 border-b p-4 sm:flex sm:flex-wrap sm:items-center', className)}>{children}</div>
+  return <div className={cn('grid gap-2.5 border-b px-4 py-3 sm:flex sm:flex-wrap sm:items-center sm:px-5', className)}>{children}</div>
 }
 
 /** State yang bisa diisi dari URL (?name=...), agar submenu bisa membuka tab/filter tertentu. */

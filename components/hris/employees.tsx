@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import Link from 'next/link'
-import { ArrowLeft, Briefcase, Building2, CalendarCheck, CalendarDays, ChevronRight, Download, IdCard, Mail, MapPin, Package, Pencil, Phone, Plus, Search, Trash2, UserPlus, UserRound, Users, Wallet } from 'lucide-react'
+import { ArrowLeft, Briefcase, Building2, CalendarCheck, CalendarDays, Download, IdCard, Mail, MapPin, Package, Pencil, Phone, Plus, Search, Trash2, UserPlus, UserRound, Users, Wallet } from 'lucide-react'
 import { PERSONAL_FIELDS, PTKP_STATUSES } from '@/lib/hris/types'
 import { api, errorMessage } from '@/lib/client'
 import { shortDate } from '@/lib/format'

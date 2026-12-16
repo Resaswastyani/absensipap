@@ -5,16 +5,14 @@ import Link from 'next/link'
 import { UserCheck } from 'lucide-react'
 import { LOOKUP_CATEGORIES, REQUEST_TYPES } from '@/lib/hris/types'
 import { api, errorMessage } from '@/lib/client'
-import { shortDate } from '@/lib/format'
+import { shortDate, statusText } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { Alert, Avatar, Badge, Button, Card, EmptyState, Field, Modal, PageHeader, Skeleton, Tabs, useToast } from '../kit'
 import { Input, NativeSelect } from '../ui/input'
 import { CrudTable } from './crud'
-import { ReqStatus, rupiah, Toolbar, useUrlState } from './ui'
+import { ReqStatus, rupiah, useUrlState } from './ui'
 import { useMeta } from './use-meta'
 import { Paged } from '../pager'
-import { STATUS_LABEL as STL } from '@/lib/format'
-const stLabel = (v: unknown) => (v == null || v === '' ? null : (STL[String(v)] ?? String(v).charAt(0).toUpperCase() + String(v).slice(1)))
 
 type R = Record<string, unknown> & { id: number }
 const yesNo = (v: unknown) => (v ? <Badge tone="success">Ya</Badge> : <span className="text-muted-foreground">Tidak</span>)
@@ -305,7 +303,7 @@ export function RecruitmentPage() {
       <PageHeader title="Rekrutmen" description="Permintaan tenaga kerja (PTK) dan pipeline kandidat sampai menjadi pegawai dengan NIP baru." />
       <Card title="Permintaan tenaga kerja" description="Diajukan lewat Pengajuan → Permintaan Tenaga Kerja." flush>
         {!ptk ? <div className="p-5"><Skeleton rows={2} /></div> : ptk.length === 0 ? <EmptyState title="Belum ada PTK" /> : (
-          <Paged items={ptk} filters={[{ label: 'Status', get: (r) => stLabel(r.status) }, { label: 'Divisi', get: (r) => (r.department as string) ?? null }]}>{(pageRows) => (
+          <Paged items={ptk} filters={[{ label: 'Status', get: (r) => statusText(r.status) }, { label: 'Divisi', get: (r) => (r.department as string) ?? null }]}>{(pageRows) => (
             <table className="rtable">
               <thead><tr><th>Nomor</th><th>Ringkasan</th><th>Pemohon</th><th>Status</th></tr></thead>
               <tbody>{pageRows.map((r) => (
@@ -407,7 +405,7 @@ export function LoansPage() {
       {error && <Alert tone="danger">{error}</Alert>}
       <Card flush title="Daftar pinjaman" description={rows ? `Sisa pokok berjalan ${rupiah(outstanding)}` : undefined}>
         {!rows ? <div className="p-5"><Skeleton rows={4} /></div> : rows.length === 0 ? <EmptyState title="Belum ada pinjaman" /> : (
-          <Paged items={rows} filters={[{ label: 'Status', get: (r) => stLabel(r.status) }]}>{(pageRows) => (
+          <Paged items={rows} filters={[{ label: 'Status', get: (r) => statusText(r.status) }]}>{(pageRows) => (
             <table className="rtable">
               <thead><tr><th>Pegawai</th><th>Pokok</th><th>Cicilan</th><th>Progres</th><th data-wide>Mulai</th><th>Status</th></tr></thead>
               <tbody>

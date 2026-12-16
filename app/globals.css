@@ -115,35 +115,65 @@
 }
 
 /* =========================================================
-   Tabel responsif: di HP (<768px) setiap baris menjadi kartu
+   Tabel responsif (.rtable)
+   - HP (<768px): setiap baris menjadi kartu berlabel (data-label)
+   - Tablet & laptop: kolom [data-wide] disembunyikan, tabel bisa digeser
+   - Desktop lebar (>=1440px): semua kolom tampil
+   Atribut sel: data-primary (judul kartu), data-label, data-wide,
+   data-desktop (hanya layar lebar), data-text (teks panjang di rtable-stats)
    ========================================================= */
-.rtable { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
-.rtable th { text-align: left; font-weight: 500; font-size: 0.8125rem; color: var(--muted-foreground); padding: 0.7rem 1rem; background: var(--muted); border-bottom: 1px solid var(--border); white-space: nowrap; }
-.rtable td { padding: 0.8rem 1rem; border-bottom: 1px solid var(--border); vertical-align: middle; }
-.rtable tbody tr:last-child td { border-bottom: 0; }
-.rtable tbody tr { transition: background-color 0.15s; }
-.rtable tbody tr:hover { background: color-mix(in srgb, var(--muted) 60%, transparent); }
-.rtable .sub { display: block; font-size: 0.75rem; color: var(--muted-foreground); margin-top: 2px; }
-@media (min-width: 768px) {
-  .rtable td { white-space: nowrap; }
+.rtable { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 0.875rem; }
+.rtable th {
+  position: relative; padding: 0.625rem 1rem; text-align: left; white-space: nowrap;
+  font-size: 0.75rem; font-weight: 600; letter-spacing: 0.02em; color: var(--muted-foreground);
+  background: color-mix(in srgb, var(--muted) 70%, var(--card)); border-bottom: 1px solid var(--border);
 }
-/* Kolom sekunder disembunyikan di tablet & laptop agar tabel tidak sesak */
+.rtable td { padding: 0.75rem 1rem; border-bottom: 1px solid var(--border); vertical-align: middle; }
+.rtable tbody tr:last-child td { border-bottom: 0; }
+.rtable tbody tr { transition: background-color 0.12s; }
+.rtable tbody tr:hover { background: color-mix(in srgb, var(--primary) 4%, transparent); }
+.rtable tbody tr.cursor-pointer:hover td[data-primary] { color: var(--primary); }
+.rtable td[data-primary] { font-weight: 500; }
+.rtable .sub { display: block; margin-top: 2px; font-size: 0.75rem; font-weight: 400; color: var(--muted-foreground); }
+
+@media (min-width: 768px) {
+  :has(> .rtable) { overflow-x: auto; }
+  .rtable td { white-space: nowrap; }
+  .rtable th:first-child, .rtable td:first-child { padding-left: 1.25rem; }
+  .rtable th:last-child, .rtable td:last-child { padding-right: 1.25rem; }
+  /* Kolom aksi menempel kanan saat tabel digeser */
+  .rtable td[data-label='Aksi'] { position: sticky; right: 0; background: var(--card); box-shadow: -8px 0 8px -8px color-mix(in srgb, var(--foreground) 12%, transparent); }
+  .rtable tbody tr:hover td[data-label='Aksi'] { background: color-mix(in srgb, var(--primary) 4%, var(--card)); }
+}
 @media (min-width: 768px) and (max-width: 1439px) {
   .rtable [data-wide] { display: none; }
 }
+
 @media (max-width: 767px) {
   .rtable thead { display: none; }
   .rtable, .rtable tbody, .rtable tr, .rtable td { display: block; width: 100%; }
-  .rtable tr { padding: 0.85rem 1rem; border-bottom: 1px solid var(--border); }
+  .rtable tr { padding: 0.875rem 1rem; border-bottom: 1px solid var(--border); transition: none; }
   .rtable tbody tr:last-child { border-bottom: 0; }
   .rtable tbody tr:hover { background: transparent; }
-  .rtable td { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.3rem 0; border: 0; text-align: right; }
-  .rtable td::before { content: attr(data-label); flex: 0 0 auto; color: var(--muted-foreground); font-size: 0.8125rem; text-align: left; }
-  .rtable td[data-primary] { padding-bottom: 0.6rem; text-align: left; }
-  .rtable td[data-primary]::before { display: none; }
-  .rtable td[data-desktop] { display: none; }
+  .rtable td { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; min-height: 1.75rem; padding: 0.25rem 0; border: 0; text-align: right; }
+  .rtable td::before { content: attr(data-label); flex: 0 0 auto; max-width: 45%; font-size: 0.8125rem; color: var(--muted-foreground); text-align: left; }
+  .rtable td[data-primary] { padding-bottom: 0.5rem; font-size: 0.9375rem; text-align: left; }
+  .rtable td[data-primary]::before, .rtable td[data-desktop] { display: none; }
   .rtable .sub { display: inline; margin: 0 0 0 0.35rem; }
   .rtable td[data-primary] .sub { display: block; margin: 2px 0 0; }
+  /* Aksi: baris tombol terpisah di bawah kartu */
+  .rtable td[data-label='Aksi'] { margin-top: 0.5rem; padding-top: 0.625rem; border-top: 1px dashed var(--border); }
+  .rtable td[data-label='Aksi']::before { display: none; }
+  .rtable td[data-label='Aksi'] > * { margin-left: auto; }
+
+  /* Tabel angka (laporan/rekap): grid 3 kolom */
+  .rtable.rtable-stats tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.6rem 0.75rem; }
+  .rtable.rtable-stats td { flex-direction: column-reverse; align-items: flex-start; justify-content: flex-end; gap: 1px; min-height: 0; padding: 0; text-align: left; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .rtable.rtable-stats td::before { max-width: none; font-size: 0.6875rem; font-weight: 400; line-height: 1.2; }
+  .rtable.rtable-stats td[data-primary] { grid-column: 1 / -1; padding-bottom: 0.15rem; font-weight: 500; }
+  .rtable.rtable-stats td[data-primary] .sub { margin-top: 1px; font-weight: 400; }
+  .rtable.rtable-stats td[data-text] { grid-column: 1 / -1; flex-direction: row; justify-content: space-between; align-items: center; font-weight: 500; }
+  .rtable.rtable-stats td[data-text]::before { font-size: 0.75rem; }
 }
 
 /* =========================================================
@@ -221,26 +251,3 @@
 .hris-side .side-tree::before { content: ''; position: absolute; left: 20px; top: 2px; bottom: 6px; width: 1px; background: var(--side-border); }
 .hris-side .side-tree .side-link[aria-current='page'] { box-shadow: none; }
 .hris-side .side-tree .side-link[aria-current='page']::before { content: ''; position: absolute; left: 19px; top: 8px; bottom: 8px; width: 3px; border-radius: 3px; background: #1ea7dc; }
-
-/* Tabel lebar bisa digeser (bukan terpotong) di tablet & laptop */
-@media (min-width: 768px) {
-  :has(> .rtable) { overflow-x: auto; }
-  .rtable th:first-child, .rtable td:first-child { padding-left: 1.25rem; }
-  .rtable th:last-child, .rtable td:last-child { padding-right: 1.25rem; }
-}
-
-/* HP: baris tabel angka (laporan/rekap) jadi kartu dengan grid 3 kolom */
-@media (max-width: 767px) {
-  .rtable.rtable-stats tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.6rem 0.75rem; }
-  .rtable.rtable-stats td { display: flex; flex-direction: column-reverse; align-items: flex-start; justify-content: flex-end; gap: 1px; padding: 0; text-align: left; font-weight: 600; font-variant-numeric: tabular-nums; }
-  .rtable.rtable-stats td::before { font-size: 0.6875rem; font-weight: 400; line-height: 1.2; }
-  .rtable.rtable-stats td[data-primary] { grid-column: 1 / -1; font-weight: 500; padding-bottom: 0.15rem; }
-  .rtable.rtable-stats td[data-text] { grid-column: span 3; }
-  .rtable tr { transition: none; }
-}
-@media (max-width: 767px) {
-  .rtable.rtable-stats td[data-text] { grid-column: 1 / -1; flex-direction: row; justify-content: space-between; align-items: center; font-weight: 500; }
-  .rtable.rtable-stats td[data-text]::before { font-size: 0.75rem; }
-  .rtable.rtable-stats td[data-primary] .sub { margin-top: 1px; font-weight: 400; }
-}
-@media (max-width: 767px) { .rtable.rtable-stats td[data-desktop] { display: none; } }

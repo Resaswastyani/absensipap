@@ -39,7 +39,7 @@ function brandOf(model: string) {
  * setelah server meminta header itu (Accept-CH, diatur di next.config).
  * iPhone/iPad tidak pernah mengirim model spesifik — hanya "iPhone"/"iPad".
  */
-export function detectDevice(h: Headers): DeviceInfo {
+export function detectDevice(h: Pick<Headers, 'get'>): DeviceInfo {
   const ua = h.get('user-agent') ?? ''
   const chModel = unq(h.get('sec-ch-ua-model'))
   const chPlatform = unq(h.get('sec-ch-ua-platform'))

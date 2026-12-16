@@ -188,7 +188,7 @@ export function TrashPage() {
     if (!act) return
     setBusy(true)
     try {
-      await api(`/api/hris/trash/${act.row.id}${act.mode === 'restore' ? '' : ''}`, { method: act.mode === 'restore' ? 'POST' : 'DELETE' })
+      await api(`/api/hris/trash/${act.row.id}`, { method: act.mode === 'restore' ? 'POST' : 'DELETE' })
       toast(act.mode === 'restore' ? `"${act.row.label ?? act.row.kind}" dipulihkan.` : 'Dihapus permanen.')
       setAct(null); setView(null); load()
     } catch (e) { toast(errorMessage(e), 'danger') } finally { setBusy(false) }

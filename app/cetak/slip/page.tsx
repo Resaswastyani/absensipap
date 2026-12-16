@@ -3,8 +3,7 @@ import { headers } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { ApiError } from '@/lib/server/api'
 import { getCurrentUser } from '@/lib/server/auth'
-import { detectDevice } from '@/lib/server/device'
-import { requestContext } from '@/lib/server/request-context'
+import { contextFrom, requestContext } from '@/lib/server/request-context'
 import { dateLabel, loadSlips, monthLabel, slipLines, terbilang, type SlipData } from '@/lib/server/hris/payslips'
 import { PrintBar } from './print-bar'
 
@@ -155,8 +154,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ i
   let error = ''
   try {
     // Konteks permintaan agar log cetak mencatat perangkat
-    const ctx = { method: 'GET', path: '/cetak/slip', userAgent: (h.get('user-agent') ?? '').slice(0, 400), device: detectDevice(h as unknown as Headers), audited: false }
-    slips = await requestContext.run(ctx, () => loadSlips(user, sp.run ? { run: num(sp.run) } : { item: num(sp.item) }, ip, 'pdf'))
+    slips = await requestContext.run(contextFrom('GET', '/cetak/slip', h), () => loadSlips(user, sp.run ? { run: num(sp.run) } : { item: num(sp.item) }, ip, 'pdf'))
   } catch (e) {
     error = e instanceof ApiError ? e.message : 'Slip gaji tidak dapat dimuat.'
   }

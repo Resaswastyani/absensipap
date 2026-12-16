@@ -3,11 +3,9 @@
 import { useEffect, useState } from 'react'
 import { CalendarCheck2, CalendarX2, ChevronLeft, ChevronRight, Clock3, FileText, Image as ImageIcon } from 'lucide-react'
 import { api, errorMessage } from '@/lib/client'
-import { currentMonth, dayName, duration, hm, monthLabel, shortDate } from '@/lib/format'
+import { currentMonth, dayName, duration, hm, monthLabel, shortDate, statusText } from '@/lib/format'
 import { Alert, Button, Card, EmptyState, Modal, PageHeader, Skeleton, StatCard, StatusBadge } from '../kit'
 import { Paged } from '../pager'
-import { STATUS_LABEL as STL } from '@/lib/format'
-const stLabel = (v: unknown) => (v == null || v === '' ? null : (STL[String(v)] ?? String(v).charAt(0).toUpperCase() + String(v).slice(1)))
 
 type Row = { id: number; work_date: string; status: string; late_minutes: number; check_in_at: string | null; check_out_at: string | null; location_name: string | null; has_in_photo: number; has_out_photo: number; note: string | null }
 type Data = { month: string; rows: Row[]; stats: Record<string, number> }
@@ -62,7 +60,7 @@ export function EmployeeHistory({ nav }: { nav?: React.ReactNode } = {}) {
         {!data ? <div className="p-5"><Skeleton rows={6} /></div> : data.rows.length === 0 ? (
           <EmptyState title="Belum ada catatan" description="Belum ada data absensi pada bulan ini." />
         ) : (
-          <Paged items={data.rows} placeholder="Cari tanggal, lokasi, catatan…" filters={[{ label: 'Status', get: (r) => stLabel(r.status) }, { label: 'Lokasi', get: (r) => r.location_name }]}>{(pageRows) => (
+          <Paged items={data.rows} placeholder="Cari tanggal, lokasi, catatan…" filters={[{ label: 'Status', get: (r) => statusText(r.status) }, { label: 'Lokasi', get: (r) => r.location_name }]}>{(pageRows) => (
             <div className="w-full overflow-x-auto">
               <table className="rtable">
                 <thead><tr><th>Tanggal</th><th>Masuk</th><th>Pulang</th><th>Durasi</th><th>Status</th><th>Lokasi</th><th className="text-right">Foto</th></tr></thead>

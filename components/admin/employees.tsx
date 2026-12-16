@@ -1,11 +1,10 @@
 'use client'
 
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
-import { Copy, KeyRound, MoreHorizontal, Pencil, Plus, Search, Trash2, UserCheck, UserX } from 'lucide-react'
+import { Copy, KeyRound, Plus, Search, UserCheck, UserX } from 'lucide-react'
 import { api, errorMessage } from '@/lib/client'
 import { dateTime } from '@/lib/format'
 import { Alert, Avatar, Badge, Button, Card, ConfirmDialog, EmptyState, Field, Modal, PageHeader, Skeleton, useToast } from '../kit'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '../ui/dropdown-menu'
 import { Input, NativeSelect } from '../ui/input'
 import { Label, Switch } from '../ui/misc'
 import { useOptions, type Department, type Shift } from './use-options'

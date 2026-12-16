@@ -1,17 +1,14 @@
 'use client'
 
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react'
-import { Building2, Clock3, Crosshair, ExternalLink, MapPin, MoreHorizontal, Pencil, Plus, Trash2 } from 'lucide-react'
+import { Building2, Clock3, Crosshair, ExternalLink, MapPin, Plus } from 'lucide-react'
 import { api, errorMessage } from '@/lib/client'
-import { dateTime } from '@/lib/format'
 import { Alert, Badge, Button, Card, ConfirmDialog, EmptyState, Field, Modal, PageHeader, Skeleton, Tabs, useToast } from '../kit'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '../ui/dropdown-menu'
 import { Input } from '../ui/input'
 import { Label, Switch } from '../ui/misc'
 import { useOptions, type Department, type Shift } from './use-options'
-import { Paged } from '../pager'
 import { ActivityLog } from '../hris/system'
-import { ActionButton, RowActions as Actions } from '../row-actions'
+import { ActionButton, RowActions } from '../row-actions'
 
 type Location = { id: number; name: string; address: string | null; latitude: number; longitude: number; radius_m: number; is_active: number }
 
@@ -46,10 +43,6 @@ function ListRow({ icon, title, meta, menu }: { icon: ReactNode; title: ReactNod
   )
 }
 
-function RowActions({ onEdit, onDelete, extra }: { label: string; onEdit: () => void; onDelete: () => void; extra?: ReactNode }) {
-  return <Actions compact extra={extra} onEdit={onEdit} onDelete={onDelete} />
-}
-
 /* ---------------- Lokasi ---------------- */
 function LocationsTab() {
   const toast = useToast()
@@ -71,7 +64,7 @@ function LocationsTab() {
               <ListRow key={l.id} icon={<MapPin />}
                 title={<>{l.name}{!l.is_active && <Badge tone="neutral">Nonaktif</Badge>}</>}
                 meta={<>{l.address ? `${l.address} · ` : ''}{Number(l.latitude).toFixed(6)}, {Number(l.longitude).toFixed(6)} · radius {l.radius_m} m</>}
-                menu={<RowActions label={l.name} onEdit={() => setEditing(l)} onDelete={() => setDeleting(l)}
+                menu={<RowActions compact onEdit={() => setEditing(l)} onDelete={() => setDeleting(l)}
                   extra={<ActionButton compact icon={<ExternalLink />} label="Buka di peta" href={`https://www.google.com/maps/search/?api=1&query=${l.latitude},${l.longitude}`} />} />}
               />
             ))}
@@ -196,7 +189,7 @@ function ShiftsTab() {
               <ListRow key={s.id} icon={<Clock3 />}
                 title={<>{s.name}{Boolean(s.is_default) && <Badge tone="primary" dot={false}>Default</Badge>}</>}
                 meta={`${s.start_time.slice(0, 5)}–${s.end_time.slice(0, 5)} · toleransi ${s.late_tolerance_minutes} menit · ${s.members} orang`}
-                menu={<RowActions label={s.name} onEdit={() => setEditing(s)} onDelete={() => setDeleting(s)} />}
+                menu={<RowActions compact onEdit={() => setEditing(s)} onDelete={() => setDeleting(s)} />}
               />
             ))}
           </ul>
@@ -252,7 +245,7 @@ function DepartmentsTab() {
         <ul className="divide-y">
           {departments.map((d) => (
             <ListRow key={d.id} icon={<Building2 />} title={d.name} meta={`${d.members} karyawan aktif`}
-              menu={<RowActions label={d.name} onEdit={() => { setEditing(d); setEditName(d.name) }} onDelete={() => setDeleting(d)} />} />
+              menu={<RowActions compact onEdit={() => { setEditing(d); setEditName(d.name) }} onDelete={() => setDeleting(d)} />} />
           ))}
         </ul>
       </Card>

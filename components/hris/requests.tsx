@@ -4,16 +4,14 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react
 import { ArrowLeft, Check, ChevronRight, Plus, Search, X } from 'lucide-react'
 import { REQUEST_GROUPS, REQUEST_TYPE_MAP, REQUEST_TYPES, type RequestField, type RequestType } from '@/lib/hris/types'
 import { api, errorMessage } from '@/lib/client'
-import { dateTime, shortDate } from '@/lib/format'
+import { dateTime, shortDate, statusText } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { Alert, Avatar, Button, Card, EmptyState, Field, Modal, PageHeader, Skeleton, Tabs, useToast } from '../kit'
 import { Input, NativeSelect, Textarea } from '../ui/input'
 import { DL, ReqStatus, rupiah, thisMonth, Toolbar, TypeIcon, typeLabel, useUrlState } from './ui'
 import { optionsFor, useMeta } from './use-meta'
 import { Paged } from '../pager'
-import { STATUS_LABEL as STL } from '@/lib/format'
 import { RowActions } from '../row-actions'
-const stLabel = (v: unknown) => (v == null || v === '' ? null : (STL[String(v)] ?? String(v).charAt(0).toUpperCase() + String(v).slice(1)))
 
 export type ReqRow = {
   id: number; request_no: string; type: string; user_id: number; user_name: string; nik: string; department: string | null
@@ -307,7 +305,7 @@ export function RequestDetailDialog({ id, onClose, onChanged, me, isAdmin }: { i
 /* ------------------------------------------------------------------ */
 function RequestTable({ rows, onOpen, showUser }: { rows: ReqRow[]; onOpen: (id: number) => void; showUser: boolean }) {
   return (
-    <Paged items={rows} placeholder="Cari no. pengajuan, nama, ringkasan…" filters={[{ label: 'Jenis', get: (r) => typeLabel(r.type) }, { label: 'Status', get: (r) => stLabel(r.status) }, ...(showUser ? [{ label: 'Divisi', get: (r: ReqRow) => r.department }] : [])]}>{(pageRows) => (
+    <Paged items={rows} placeholder="Cari no. pengajuan, nama, ringkasan…" filters={[{ label: 'Jenis', get: (r) => typeLabel(r.type) }, { label: 'Status', get: (r) => statusText(r.status) }, ...(showUser ? [{ label: 'Divisi', get: (r: ReqRow) => r.department }] : [])]}>{(pageRows) => (
       <table className="rtable">
         <thead>
           <tr>

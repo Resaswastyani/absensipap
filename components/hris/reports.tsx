@@ -7,7 +7,7 @@ import { shortDate } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { Alert, Button, Card, EmptyState, PageHeader, Skeleton } from '../kit'
 import { Input, NativeSelect } from '../ui/input'
-import { periodLabel, rupiah, thisMonth, Toolbar, useUrlState } from './ui'
+import { rupiah, thisMonth, Toolbar, useUrlState } from './ui'
 import { Paged } from '../pager'
 
 type Col = { key: string; label: string; kind?: 'number' | 'money' | 'date' }

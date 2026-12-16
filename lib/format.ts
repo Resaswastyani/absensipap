@@ -59,6 +59,13 @@ export const STATUS_LABEL: Record<string, string> = {
   koreksi: 'Koreksi absensi',
 }
 
+/** Label status untuk filter/tampilan; nilai yang tidak dikenal dikapitalkan. */
+export function statusText(v: unknown): string | null {
+  if (v == null || v === '') return null
+  const s = String(v)
+  return STATUS_LABEL[s] ?? s.charAt(0).toUpperCase() + s.slice(1)
+}
+
 export const STATUS_TONE: Record<string, 'success' | 'warning' | 'info' | 'danger' | 'neutral'> = {
   hadir: 'success', disetujui: 'success', terlambat: 'warning', menunggu: 'warning',
   izin: 'info', sakit: 'info', cuti: 'info', koreksi: 'info',

@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
-import { Pencil, Plus, Search, ShieldCheck, Trash2 } from 'lucide-react'
+import { Plus, Search, ShieldCheck } from 'lucide-react'
 import { HR_MENUS } from '@/lib/hris/menus'
 import { api, errorMessage } from '@/lib/client'
 import { cn } from '@/lib/utils'
