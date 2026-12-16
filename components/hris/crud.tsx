@@ -10,6 +10,7 @@ import { DL } from './ui'
 import { RowActions } from '../row-actions'
 import { optionsFor, useMeta } from './use-meta'
 import { Paged } from '../pager'
+import { longDate } from '@/lib/format'
 
 export type CrudField = {
   name: string
@@ -113,6 +114,7 @@ export function CrudTable<T extends Row>({
       const opts = f.options ?? optionsFor(meta, f.source ?? '').map((o) => ({ value: String(o.id), label: o.name }))
       return opts.find((o) => o.value === String(raw))?.label ?? String(raw)
     }
+    if (f.type === 'date') return longDate(String(raw).slice(0, 10))
     if (f.type === 'money') return `Rp ${Math.round(Number(raw)).toLocaleString('id-ID')}`
     return String(raw)
   }, [meta])

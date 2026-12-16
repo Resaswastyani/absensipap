@@ -37,9 +37,14 @@ const RESOURCE: [RegExp, string][] = [
 ]
 export function resourceLabel(entity: string | null): string {
   if (!entity) return 'data'
+  if (ENTITY[entity]) return ENTITY[entity]
   for (const [re, l] of RESOURCE) { const m = entity.match(re); if (m) return l.replace('$1', (m[1] ?? '').replace(/_/g, ' ')) }
   return entity.replace(/^(hris|admin)\//, '').replace(/[/_-]+/g, ' ')
 }
+
+/** Nama Indonesia untuk entitas master HRIS. */
+const ENTITY: Record<string, string> = {lookups: "data master", branches: "kantor", holidays: "hari libur", leave_policies: "kebijakan cuti", approval_rules: "aturan approval", announcements: "pengumuman", salary_components: "komponen gaji", assets: "aset", candidates: "kandidat", adjustments: "pendapatan/potongan tambahan", bonuses: "bonus", canteens: "kantin", canteen_meals: "makan kantin", travel_allowances: "uang jalan", stores: "toko / outlet", store_visits: "kunjungan", trainings: "pembelajaran", claim_quotas: "saldo klaim", dispensations: "dispensasi jam kerja", wfo: "jadwal WFO", shifts: "jam kerja", devices: "mesin absensi", employee: "pegawai", payroll: "payroll", role: "role menu", loans: "pinjaman", loan: "pinjaman"}
+const ent = (k: string) => ENTITY[k] ?? k.replace(/_/g, ' ')
 
 const VERB: Record<string, string> = { api_post: 'Tambah/kirim', api_put: 'Ubah', api_patch: 'Ubah', api_delete: 'Hapus' }
 
@@ -52,8 +57,8 @@ export function activityTitle(r: ActivityRow): string {
     return ACTION_LABEL[r.action]
   }
   if (VERB[r.action]) return `${VERB[r.action]} ${resourceLabel(r.entity)}`
-  if (/^hris_.+_delete$/.test(r.action)) return `Hapus ${r.action.slice(5, -7).replace(/_/g, ' ')}`
-  if (/^hris_.+_(create|update)$/.test(r.action)) return `${r.action.endsWith('create') ? 'Tambah' : 'Ubah'} ${r.action.slice(5).replace(/_(create|update)$/, '').replace(/_/g, ' ')}`
+  if (/^hris_.+_delete$/.test(r.action)) return `Hapus ${ent(r.action.slice(5, -7))}`
+  if (/^hris_.+_(create|update)$/.test(r.action)) return `${r.action.endsWith('create') ? 'Tambah' : 'Ubah'} ${ent(r.action.slice(5).replace(/_(create|update)$/, ''))}`
   return r.action.replace(/_/g, ' ')
 }
 
