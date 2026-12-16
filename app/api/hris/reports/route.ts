@@ -6,7 +6,7 @@ import { buildXlsx } from '@/lib/server/xlsx'
 
 function csvCell(v: unknown) {
   const s = v == null ? '' : String(v)
-  const safe = /^[=+\-@]/.test(s) ? `'${s}` : s // cegah formula injection di Excel
+  const safe = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s // cegah formula injection di Excel
   return /[",\n;]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe
 }
 

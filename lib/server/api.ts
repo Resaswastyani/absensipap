@@ -28,6 +28,13 @@ export function clientIp(req: NextRequest) {
 /** Proteksi CSRF: permintaan yang mengubah data wajib berasal dari origin yang sama. */
 function assertSameOrigin(req: NextRequest) {
   if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return
+  // Anti-CSRF berlapis untuk semua aksi yang mengubah data:
+  // 1) Fetch Metadata: browser modern menandai permintaan dari situs lain — langsung tolak.
+  const site = req.headers.get('sec-fetch-site')
+  if (site && site !== 'same-origin') throw new ApiError(403, 'Permintaan ditolak.')
+  // 2) Origin harus sama dengan host aplikasi.
+  // 3) Header khusus X-Requested-With: form/tautan dari situs lain tidak dapat mengirimnya.
+  // Ditambah cookie sesi HttpOnly + SameSite=Lax.
   const origin = req.headers.get('origin')
   const host = req.headers.get('x-forwarded-host') ?? req.headers.get('host')
   if (!origin || !host) throw new ApiError(403, 'Permintaan ditolak.')

@@ -3,10 +3,12 @@
   "configurations": [
     {
       "name": "start",
-      "runtimeExecutable": "pnpm",
+      "runtimeExecutable": "npx",
       "runtimeArgs": [
-        "run",
-        "start"
+        "next",
+        "start",
+        "-p",
+        "3000"
       ],
       "port": 3000
     }
