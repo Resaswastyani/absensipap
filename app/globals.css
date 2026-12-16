@@ -142,7 +142,7 @@
   .rtable th:first-child, .rtable td:first-child { padding-left: 1.25rem; }
   .rtable th:last-child, .rtable td:last-child { padding-right: 1.25rem; }
   /* Kolom aksi menempel kanan saat tabel digeser */
-  .rtable td[data-label='Aksi'] { position: sticky; right: 0; background: var(--card); box-shadow: -8px 0 8px -8px color-mix(in srgb, var(--foreground) 12%, transparent); }
+  .rtable td[data-label='Aksi'] { position: sticky; right: 0; background: var(--card); }
   .rtable tbody tr:hover td[data-label='Aksi'] { background: color-mix(in srgb, var(--primary) 4%, var(--card)); }
 }
 @media (min-width: 768px) and (max-width: 1599px) {
