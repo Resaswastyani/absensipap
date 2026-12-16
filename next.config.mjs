@@ -11,6 +11,11 @@ const securityHeaders = [
   { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
   { key: 'Permissions-Policy', value: 'camera=(self), geolocation=(self), microphone=(), payment=(), usb=()' },
   { key: 'Cross-Origin-Opener-Policy', value: 'same-origin' },
+  // Aset & API tidak boleh dimuat/disematkan oleh situs lain.
+  { key: 'Cross-Origin-Resource-Policy', value: 'same-origin' },
+  { key: 'X-Permitted-Cross-Domain-Policies', value: 'none' },
+  { key: 'X-DNS-Prefetch-Control', value: 'off' },
+  { key: 'Origin-Agent-Cluster', value: '?1' },
   // Portal internal: jangan diindeks mesin pencari.
   // Minta browser mengirim model HP & versi OS (Client Hints) untuk log aktivitas perangkat.
   { key: 'Accept-CH', value: 'Sec-CH-UA-Model, Sec-CH-UA-Platform-Version, Sec-CH-UA-Mobile, Sec-CH-UA-Platform' },

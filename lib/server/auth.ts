@@ -1,7 +1,7 @@
 import 'server-only'
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
-import { queryOne } from './db'
+import { execute, queryOne } from './db'
 import { parseMenus, type HrMenu } from '../hris/menus'
 import { SESSION_COOKIE, SESSION_TTL_SECONDS, signSession, verifySession, type Role } from '../session-token'
 
@@ -48,8 +48,15 @@ export async function createSessionCookie(user: { id: number; role: Role; token_
   })
 }
 
-export async function clearSessionCookie() {
+/** Logout: cabut sesi ini di server (bukan hanya hapus cookie), lalu hapus cookie. */
+export async function revokeCurrentSession() {
   const store = await cookies()
+  const session = await verifySession(store.get(SESSION_COOKIE)?.value)
+  if (session?.jti) {
+    const exp = session.exp ?? Math.floor(Date.now() / 1000) + SESSION_TTL_SECONDS
+    await execute('INSERT IGNORE INTO revoked_sessions (jti, expires_at) VALUES (?, FROM_UNIXTIME(?))', [session.jti, exp])
+    await execute('DELETE FROM revoked_sessions WHERE expires_at < NOW()')
+  }
   store.delete(SESSION_COOKIE)
 }
 
@@ -66,8 +73,8 @@ export async function getCurrentUser(): Promise<CurrentUser | null> {
        LEFT JOIN hr_roles hr ON hr.id = u.hr_role_id
        LEFT JOIN departments d ON d.id = u.department_id
        LEFT JOIN shifts s ON s.id = u.shift_id
-      WHERE u.id = ?`,
-    [Number(session.sub)],
+      WHERE u.id = ? AND NOT EXISTS (SELECT 1 FROM revoked_sessions rs WHERE rs.jti = ?)`,
+    [Number(session.sub), session.jti ?? ''],
   )
   if (!user || !user.is_active || user.token_version !== session.tv || user.role !== session.role) return null
   const { token_version: _tv, is_active: _active, hr_menus_raw, ...rest } = user

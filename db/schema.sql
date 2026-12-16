@@ -159,3 +159,10 @@ CREATE TABLE IF NOT EXISTS trash_bin (
   INDEX idx_trash_deleted (deleted_at),
   INDEX idx_trash_entity (entity_table, entity_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Sesi yang sudah logout: token curian tidak bisa dipakai lagi walau belum kedaluwarsa.
+CREATE TABLE IF NOT EXISTS revoked_sessions (
+  jti CHAR(36) NOT NULL PRIMARY KEY,
+  expires_at DATETIME NOT NULL,
+  INDEX idx_revoked_expires (expires_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
