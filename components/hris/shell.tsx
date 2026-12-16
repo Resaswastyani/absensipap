@@ -3,7 +3,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { usePathname, useSearchParams } from 'next/navigation'
-import { ArrowLeftRight, ChevronDown, Fingerprint, House, LogOut, Menu, Moon, Sun, X } from 'lucide-react'
+import { ArrowLeftRight, ChevronDown, ChevronRight, Fingerprint, House, LogOut, Menu, Moon, Search, Sun, X } from 'lucide-react'
 import { api } from '@/lib/client'
 import { cn } from '@/lib/utils'
 import { Avatar, ToastProvider } from '../kit'
@@ -71,51 +71,63 @@ export function HrisShell({ user, children }: { user: HrisUser; children: ReactN
     window.location.href = '/login'
   }
 
-  const link = (it: HrisNavItem, compact: boolean, sub: boolean) => {
+  const [q, setQ] = useState('')
+  const query = q.trim().toLowerCase()
+  const matches = query ? groups.flatMap((g) => g.items.filter((it) => `${it.label} ${g.flat ? '' : g.label}`.toLowerCase().includes(query)).map((it) => ({ it, group: g }))) : []
+  useEffect(() => { setQ('') }, [pathname, search])
+
+  const link = (it: HrisNavItem, sub: boolean, groupLabel?: string) => {
     const Icon = it.icon
     const active = isActive(it)
     return (
-      <Link key={it.href} href={it.href} aria-current={active ? 'page' : undefined}
-        className={cn('side-link relative flex items-center gap-3 rounded-md font-medium transition-colors',
-          sub ? 'min-h-8 py-1.5 pr-3 pl-[42px] text-[13px]' : 'h-9 px-3 text-[13.5px]', compact && !sub && 'justify-center lg:justify-start')}>
+      <Link key={`${groupLabel ?? ''}${it.href}`} href={it.href} aria-current={active ? 'page' : undefined}
+        className={cn('side-link relative flex items-center gap-3 rounded-lg font-medium transition-colors',
+          sub ? 'min-h-8 py-1.5 pr-3 pl-[42px] text-[13px]' : 'min-h-9 px-3 py-1.5 text-[13.5px]')}>
         {Icon && <Icon className="size-[17px] shrink-0 opacity-90" />}
-        <span className={cn(sub ? 'leading-snug' : 'truncate', compact && !sub && 'hidden lg:inline')}>{it.label}</span>
+        <span className={cn('min-w-0', sub ? 'leading-snug' : 'truncate')}>
+          {it.label}
+          {groupLabel && <span className="side-group block text-[11px] font-normal">{groupLabel}</span>}
+        </span>
         {it.badge === 'inbox' && inbox > 0 && (
-          <span className={cn('ml-auto rounded-full bg-[#1ea7dc] px-1.5 text-[11px] leading-[18px] font-semibold text-white', compact && 'absolute top-1 right-1 lg:static')}>{inbox}</span>
+          <span className="ml-auto rounded-full bg-[#1ea7dc] px-1.5 text-[11px] leading-[18px] font-semibold text-white">{inbox}</span>
         )}
       </Link>
     )
   }
 
-  const nav = (compact: boolean) => (
-    <nav className="flex flex-1 flex-col gap-1 overflow-y-auto px-3 py-4" aria-label="Navigasi HRIS">
-      {groups.map((g, gi) => {
-        if (g.flat) {
-          return (
-            <div key={g.label} className="mb-3 grid gap-0.5">
-              {g.items.map((it) => compact
-                ? <div key={it.href} className="lg:contents"><div className="lg:hidden"><Tip label={it.label} side="right">{link(it, true, false)}</Tip></div><div className="hidden lg:block">{link(it, true, false)}</div></div>
-                : link(it, false, false))}
-            </div>
-          )
-        }
+  const searchBox = (
+    <div className="px-3 pt-1 pb-2">
+      <label className="side-search flex h-9 items-center gap-2 rounded-lg px-2.5 text-[13px]">
+        <Search className="size-4 shrink-0 opacity-60" />
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cari menu…" aria-label="Cari menu"
+          className="min-w-0 flex-1 bg-transparent text-white outline-none placeholder:text-[var(--side-muted)]" />
+        {q && <button type="button" onClick={() => setQ('')} aria-label="Hapus pencarian" className="opacity-70 hover:opacity-100"><X className="size-3.5" /></button>}
+      </label>
+    </div>
+  )
+
+  const nav = (
+    <nav className="flex flex-1 flex-col gap-0.5 overflow-y-auto px-3 pt-2 pb-4" aria-label="Navigasi HRIS">
+      {query ? (
+        matches.length === 0
+          ? <p className="side-group px-3 py-6 text-center text-[13px]">Menu “{q}” tidak ditemukan.</p>
+          : matches.map(({ it, group }) => link({ ...it, icon: it.icon ?? group.icon }, false, group.flat ? undefined : group.label))
+      ) : groups.map((g, gi) => {
+        if (g.flat) return <div key={g.label} className="mb-3 grid gap-0.5">{g.items.map((it) => link(it, false))}</div>
         const Icon = g.icon
         const isOpen = Boolean(open[g.label])
         const hasActive = g.label === activeGroup
         return (
           <div key={g.label} className="grid gap-0.5">
-            {gi > 0 && groups[gi - 1].flat && <p className={cn('side-group mb-1 px-3 text-[11px] font-medium', compact && 'hidden lg:block')}>Administrasi HR</p>}
-            {/* Mode ringkas (tablet): ikon grup menuju submenu pertama */}
-            {compact && <div className="lg:hidden"><Tip label={g.label} side="right">
-              <Link href={g.items[0].href} aria-label={g.label} className={cn('side-link flex h-9 items-center justify-center rounded-md')} aria-current={hasActive ? 'page' : undefined}><Icon className="size-[17px]" /></Link>
-            </Tip></div>}
+            {gi > 0 && groups[gi - 1].flat && <p className="side-group mb-1 px-3 text-[11px] font-semibold tracking-wider uppercase">Administrasi HR</p>}
             <button type="button" onClick={() => setOpen((o) => ({ ...o, [g.label]: !isOpen }))} aria-expanded={isOpen}
-              className={cn('side-link flex h-9 w-full items-center gap-3 rounded-md px-3 text-left text-[13.5px] font-medium transition-colors', hasActive && 'text-white', compact && 'hidden lg:flex')}>
+              className={cn('side-link flex h-9 w-full items-center gap-3 rounded-lg px-3 text-left text-[13.5px] font-medium transition-colors', hasActive && 'text-white')}>
               <Icon className="size-[17px] shrink-0 opacity-90" />
               <span className="truncate">{g.label}</span>
+              {hasActive && !isOpen && <span className="size-1.5 shrink-0 rounded-full bg-[#1ea7dc]" aria-hidden />}
               <ChevronDown className={cn('ml-auto size-3.5 shrink-0 opacity-60 transition-transform', isOpen && 'rotate-180')} />
             </button>
-            {isOpen && <div className={cn('grid gap-0.5 pb-1', compact && 'hidden lg:grid')}>{g.items.map((it) => link(it, compact, true))}</div>}
+            {isOpen && <div className="side-tree relative grid gap-0.5 pb-1">{g.items.map((it) => link(it, true))}</div>}
           </div>
         )
       })}
@@ -123,62 +135,73 @@ export function HrisShell({ user, children }: { user: HrisUser; children: ReactN
   )
 
   const brand = (
-    <div className="flex h-16 shrink-0 items-center gap-3 px-[18px] lg:px-5">
+    <div className="flex h-16 shrink-0 items-center gap-3 px-5">
       <span className="brand-mark" style={{ width: 34, height: 34 }}><img src="/logo-mark.png" alt="" width={512} height={512} /></span>
-      <span className="hidden min-w-0 leading-tight lg:block">
+      <span className="min-w-0 leading-tight">
         <span className="block truncate text-[15px] font-semibold text-white">PAP People</span>
         <span className="side-group block truncate text-xs">Human Resource</span>
       </span>
     </div>
   )
 
-  const switcher = (compact: boolean) => (
+  const switcher = (
     <div className="side-sep border-t p-3">
-      <Link href={backHref} className={cn('side-link flex h-9 items-center gap-3 rounded-md px-3 text-[13px] font-medium', compact && 'justify-center lg:justify-start')} aria-label="Kembali ke Absensi">
+      <Link href={backHref} className="side-link flex h-9 items-center gap-3 rounded-lg px-3 text-[13px] font-medium" aria-label="Kembali ke Absensi">
         <Fingerprint className="size-[17px] shrink-0" />
-        <span className={cn('truncate', compact && 'hidden lg:inline')}>Ke aplikasi Absensi</span>
-        <ArrowLeftRight className={cn('ml-auto size-3.5 opacity-60', compact && 'hidden lg:block')} />
+        <span className="truncate">Ke aplikasi Absensi</span>
+        <ArrowLeftRight className="ml-auto size-3.5 opacity-60" />
       </Link>
     </div>
   )
+
+  const groupOfCurrent = groups.find((g) => !g.flat && g.label === activeGroup)
 
   return (
     <ToastProvider>
       <MetaProvider>
         <div className="min-h-dvh">
-          <aside className="hris-side fixed inset-y-0 left-0 z-30 hidden w-[72px] flex-col md:flex lg:w-60 xl:w-64" aria-label="Navigasi HRIS">
+          {/* Sidebar tetap: laptop & desktop */}
+          <aside className="hris-side fixed inset-y-0 left-0 z-30 hidden w-64 flex-col lg:flex" aria-label="Navigasi HRIS">
             {brand}
-            {nav(true)}
-            {switcher(true)}
+            {searchBox}
+            {nav}
+            {switcher}
           </aside>
 
-          {/* Drawer HP */}
+          {/* Menu laci: HP & tablet */}
           {drawer && (
-            <div className="fixed inset-0 z-50 md:hidden" role="dialog" aria-modal="true" aria-label="Menu HRIS">
-              <button className="absolute inset-0 bg-black/40" aria-label="Tutup menu" onClick={() => setDrawer(false)} />
-              <aside className="hris-side absolute inset-y-0 left-0 flex w-[min(19rem,86vw)] flex-col shadow-2xl">
-                <div className="flex h-14 items-center gap-3 px-4">
-                  <span className="brand-mark" style={{ width: 30, height: 30 }}><img src="/logo-mark.png" alt="" width={512} height={512} /></span>
-                  <span className="text-[15px] font-semibold text-white">PAP People</span>
-                  <button className="side-link ml-auto grid size-9 place-items-center rounded-md" onClick={() => setDrawer(false)} aria-label="Tutup menu"><X className="size-5" /></button>
+            <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Menu HRIS">
+              <button className="absolute inset-0 animate-in bg-black/50 backdrop-blur-[2px] fade-in" aria-label="Tutup menu" onClick={() => setDrawer(false)} />
+              <aside className="hris-side absolute inset-y-0 left-0 flex w-[min(20rem,88vw)] animate-in flex-col shadow-2xl duration-200 slide-in-from-left">
+                <div className="flex h-16 shrink-0 items-center gap-3 px-5">
+                  <span className="brand-mark" style={{ width: 32, height: 32 }}><img src="/logo-mark.png" alt="" width={512} height={512} /></span>
+                  <span className="min-w-0 leading-tight">
+                    <span className="block text-[15px] font-semibold text-white">PAP People</span>
+                    <span className="side-group block truncate text-xs">{user.name}</span>
+                  </span>
+                  <button className="side-link ml-auto grid size-9 place-items-center rounded-lg" onClick={() => setDrawer(false)} aria-label="Tutup menu"><X className="size-5" /></button>
                 </div>
-                {nav(false)}
-                {switcher(false)}
+                {searchBox}
+                {nav}
+                {switcher}
               </aside>
             </div>
           )}
 
-          <div className="flex min-h-dvh flex-col md:pl-[72px] lg:pl-60 xl:pl-64">
-            <header className="sticky top-0 z-20 flex h-14 items-center gap-2 border-b bg-background/85 px-3 backdrop-blur sm:px-6 md:h-16 lg:px-8">
-              <Button variant="ghost" size="icon" className="md:hidden" onClick={() => setDrawer(true)} aria-label="Buka menu"><Menu /></Button>
-              <span className="text-[15px] font-semibold md:hidden">PAP People</span>
-              <div className="hidden min-w-0 items-center gap-2 text-sm md:flex">
-                <span className="text-muted-foreground">HRIS</span>
-                <span className="text-muted-foreground/50">/</span>
-                <span className="truncate font-medium">{current?.label ?? ''}</span>
-              </div>
-              <div className="ml-auto flex items-center gap-1.5">
-                <Link href={backHref} className="hidden h-9 items-center gap-2 rounded-md border px-3 text-sm font-medium transition-colors hover:bg-accent sm:inline-flex">
+          <div className="flex min-h-dvh flex-col lg:pl-64">
+            <header className="sticky top-0 z-20 flex h-14 items-center gap-2 border-b bg-background/85 px-3 backdrop-blur-md sm:px-6 md:h-16 lg:px-8">
+              <Button variant="ghost" size="icon" className="lg:hidden" onClick={() => setDrawer(true)} aria-label="Buka menu"><Menu /></Button>
+              <nav aria-label="Lokasi" className="flex min-w-0 items-center gap-1.5 text-sm">
+                <span className="hidden text-muted-foreground sm:inline">HRIS</span>
+                <ChevronRight className="hidden size-3.5 shrink-0 text-muted-foreground/60 sm:block" />
+                {groupOfCurrent && <>
+                  <span className="hidden truncate text-muted-foreground md:inline">{groupOfCurrent.label}</span>
+                  <ChevronRight className="hidden size-3.5 shrink-0 text-muted-foreground/60 md:block" />
+                </>}
+                <span className="truncate font-semibold sm:font-medium">{current?.label ?? 'PAP People'}</span>
+              </nav>
+              <div className="ml-auto flex shrink-0 items-center gap-1.5">
+                <Link href={backHref} className="hidden h-9 items-center gap-2 rounded-lg border px-3 text-sm font-medium transition-colors hover:bg-accent md:inline-flex">
                   <Fingerprint className="size-4 text-primary" /> Absensi
                 </Link>
                 <Tip label={theme === 'light' ? 'Mode gelap' : 'Mode terang'}>
@@ -186,9 +209,9 @@ export function HrisShell({ user, children }: { user: HrisUser; children: ReactN
                 </Tip>
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
-                    <button className="flex items-center gap-2 rounded-full p-0.5 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/40 lg:rounded-md lg:pr-2" aria-label="Menu akun">
+                    <button className="flex items-center gap-2 rounded-full p-0.5 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/40 xl:rounded-lg xl:pr-2" aria-label="Menu akun">
                       <Avatar name={user.name} size={32} />
-                      <span className="hidden max-w-40 truncate text-sm font-medium lg:block">{user.name}</span>
+                      <span className="hidden max-w-40 truncate text-sm font-medium xl:block">{user.name}</span>
                     </button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end" className="w-60">
@@ -206,23 +229,24 @@ export function HrisShell({ user, children }: { user: HrisUser; children: ReactN
               </div>
             </header>
 
-            <main className="mx-auto w-full max-w-7xl flex-1 px-4 pt-5 pb-28 sm:px-6 md:pb-10 lg:px-8 lg:pt-8 2xl:max-w-[88rem]">{children}</main>
+            <main className="mx-auto w-full max-w-7xl flex-1 px-4 pt-5 pb-28 sm:px-6 md:pb-10 lg:px-8 lg:pt-7 2xl:max-w-[96rem]">{children}</main>
           </div>
 
-          <nav aria-label="Navigasi HRIS" className="fixed inset-x-0 bottom-0 z-30 border-t bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
+          {/* Navigasi bawah: HP */}
+          <nav aria-label="Navigasi cepat" className="fixed inset-x-0 bottom-0 z-30 border-t bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden">
             <div className="mx-auto flex max-w-lg items-stretch justify-around px-2 py-1.5">
               {HRIS_MOBILE.map((it) => {
                 const Icon = it.icon ?? House
                 const active = isActive(it)
                 return (
-                  <Link key={it.href} href={it.href} aria-current={active ? 'page' : undefined} className={cn('relative flex min-w-0 flex-1 flex-col items-center gap-1 rounded-md px-1 py-1.5 text-[11px] font-medium text-muted-foreground', active && 'text-primary')}>
-                    <span className={cn('grid h-7 w-12 place-items-center rounded-full', active && 'bg-primary/10')}><Icon className="size-[19px]" /></span>
+                  <Link key={it.href} href={it.href} aria-current={active ? 'page' : undefined} className={cn('relative flex min-w-0 flex-1 flex-col items-center gap-1 rounded-md px-1 py-1 text-[11px] font-medium text-muted-foreground transition-colors', active && 'text-primary')}>
+                    <span className={cn('grid h-7 w-12 place-items-center rounded-full transition-colors', active && 'bg-primary/12')}><Icon className="size-[19px]" /></span>
                     <span className="max-w-full truncate">{it.label}</span>
-                    {it.badge === 'inbox' && inbox > 0 && <span className="absolute top-0.5 right-[calc(50%-22px)] rounded-full bg-destructive px-1 text-[10px] leading-4 font-semibold text-white">{inbox}</span>}
+                    {it.badge === 'inbox' && inbox > 0 && <span className="absolute top-0 right-[calc(50%-24px)] min-w-4 rounded-full bg-destructive px-1 text-center text-[10px] leading-4 font-semibold text-white">{inbox}</span>}
                   </Link>
                 )
               })}
-              <button onClick={() => setDrawer(true)} className="flex min-w-0 flex-1 flex-col items-center gap-1 rounded-md px-1 py-1.5 text-[11px] font-medium text-muted-foreground">
+              <button onClick={() => setDrawer(true)} className="flex min-w-0 flex-1 flex-col items-center gap-1 rounded-md px-1 py-1 text-[11px] font-medium text-muted-foreground">
                 <span className="grid h-7 w-12 place-items-center rounded-full"><Menu className="size-[19px]" /></span>
                 <span>Menu</span>
               </button>

@@ -39,12 +39,12 @@ export function Card({ title, description, actions, children, className, flush =
   return (
     <UICard className={cn(flush && 'overflow-hidden', className)}>
       {(title || actions) && (
-        <CardHeader className={cn(flush && 'pb-4')}>
-          <div className="min-w-0">
+        <CardHeader className={cn('flex-wrap', flush && 'pb-4')}>
+          <div className="min-w-0 flex-[1_1_16rem]">
             {title && <CardTitle>{title}</CardTitle>}
             {description && <CardDescription>{description}</CardDescription>}
           </div>
-          {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
+          {actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
         </CardHeader>
       )}
       {flush ? <div className={cn(title || actions ? 'border-t' : '')}>{children}</div> : <CardContent className={cn((title || actions) && 'pt-4')}>{children}</CardContent>}
