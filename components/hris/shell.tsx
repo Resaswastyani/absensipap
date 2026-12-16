@@ -191,6 +191,15 @@ export function HrisShell({ user, children }: { user: HrisUser; children: ReactN
           <div className="flex min-h-dvh flex-col lg:pl-64">
             <header className="sticky top-0 z-20 flex h-14 items-center gap-2 border-b bg-background/85 px-3 backdrop-blur-md sm:px-6 md:h-16 lg:px-8">
               <Button variant="ghost" size="icon" className="lg:hidden" onClick={() => setDrawer(true)} aria-label="Buka menu"><Menu /></Button>
+              {/* Identitas perusahaan */}
+              <Link href="/hris" className="flex shrink-0 items-center gap-2.5 rounded-lg outline-none focus-visible:ring-[3px] focus-visible:ring-ring/40" aria-label="PT Pandawa Amerta Packindo — Beranda HRIS">
+                <span className="brand-mark" style={{ width: 30, height: 30 }}><img src="/logo-mark.png" alt="" width={512} height={512} /></span>
+                <span className="hidden leading-tight md:block">
+                  <span className="block text-[13px] font-semibold tracking-tight">PT Pandawa Amerta Packindo</span>
+                  <span className="block text-[11px] text-muted-foreground">Flexible Plastic Packaging Manufacture</span>
+                </span>
+              </Link>
+              <span className="mx-1 hidden h-7 w-px shrink-0 bg-border sm:block md:mx-2" aria-hidden />
               <nav aria-label="Lokasi" className="flex min-w-0 items-center gap-1.5 text-sm">
                 <span className="hidden text-muted-foreground sm:inline">HRIS</span>
                 <ChevronRight className="hidden size-3.5 shrink-0 text-muted-foreground/60 sm:block" />
