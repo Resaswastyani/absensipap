@@ -1,4 +1,6 @@
 import 'server-only'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { deflateRawSync } from 'node:zlib'
 
 /**
@@ -10,6 +12,11 @@ import { deflateRawSync } from 'node:zlib'
 export const S = {
   text: 0, head: 1, number: 2, money: 3, date: 4, title: 5,
   bold: 6, boldMoney: 7, section: 8, thpLabel: 9, thpMoney: 10, muted: 11, plain: 12, badge: 13, sectionRight: 14, label: 15, titleIndent: 16, mutedIndent: 17,
+  headCenter: 18, reportTitle: 19, footnote: 20,
+  // Isi tabel laporan: [teks, angka, rupiah, tanggal] polos, selang-seling, dan baris total
+  rText: 21, rNumber: 22, rMoney: 23, rDate: 24, zText: 25, zNumber: 26, zMoney: 27, zDate: 28, totText: 29, totNumber: 30, totMoney: 31,
+  // Kop rata tengah + garis pemisah
+  titleCenter: 32, mutedCenter: 33, reportTitleCenter: 34, rule: 35,
 } as const
 export type Cell = { v: string | number | null; s?: number } | null
 export type Sheet = {
@@ -20,6 +27,12 @@ export type Sheet = {
   freezeRow?: number
   autoFilter?: string
   print?: boolean
+  /** Orientasi cetak mendatar (tabel lebar). */
+  landscape?: boolean
+  /** Baris judul kolom yang diulang di setiap halaman cetak (1-based), mis. 7. */
+  printTitleRow?: number
+  /** Tinggi baris bawaan (pt). */
+  rowHeight?: number
   /** Tinggi baris khusus (pt), indeks baris 0-based. */
   heights?: Record<number, number>
   /** Gambar PNG di atas sheet; posisi dari sel (col,row 0-based) + geser piksel. alpha 0–100 (100 = penuh). */
@@ -29,7 +42,7 @@ export type Sheet = {
 const STYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
 <numFmts count="2"><numFmt numFmtId="164" formatCode="&quot;Rp&quot;\\ #,##0;[Red]\\-&quot;Rp&quot;\\ #,##0"/><numFmt numFmtId="165" formatCode="dd/mm/yyyy"/></numFmts>
-<fonts count="7">
+<fonts count="9">
 <font><sz val="11"/><name val="Calibri"/></font>
 <font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font>
 <font><b/><sz val="14"/><color rgb="FF0D2231"/><name val="Calibri"/></font>
@@ -37,15 +50,21 @@ const STYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <font><b/><sz val="13"/><color rgb="FF0A85B8"/><name val="Calibri"/></font>
 <font><sz val="9"/><color rgb="FF64707D"/><name val="Calibri"/></font>
 <font><b/><sz val="9"/><color rgb="FF64707D"/><name val="Calibri"/></font>
+<font><b/><sz val="11"/><color rgb="FF0D2231"/><name val="Calibri"/></font>
+<font><i/><sz val="9"/><color rgb="FF8A96A3"/><name val="Calibri"/></font>
 </fonts>
-<fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>
+<fills count="6"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>
 <fill><patternFill patternType="solid"><fgColor rgb="FF0D2231"/><bgColor indexed="64"/></patternFill></fill>
-<fill><patternFill patternType="solid"><fgColor rgb="FFE6F3FA"/><bgColor indexed="64"/></patternFill></fill></fills>
-<borders count="3"><border><left/><right/><top/><bottom/><diagonal/></border>
+<fill><patternFill patternType="solid"><fgColor rgb="FFE6F3FA"/><bgColor indexed="64"/></patternFill></fill>
+<fill><patternFill patternType="solid"><fgColor rgb="FFF5F7FA"/><bgColor indexed="64"/></patternFill></fill>
+<fill><patternFill patternType="solid"><fgColor rgb="FFE3EEF5"/><bgColor indexed="64"/></patternFill></fill></fills>
+<borders count="5"><border><left/><right/><top/><bottom/><diagonal/></border>
 <border><left/><right/><top/><bottom style="thin"><color rgb="FFD9DEE5"/></bottom><diagonal/></border>
-<border><left/><right/><top style="thin"><color rgb="FF0D2231"/></top><bottom/><diagonal/></border></borders>
+<border><left/><right/><top style="thin"><color rgb="FF0D2231"/></top><bottom/><diagonal/></border>
+<border><left/><right/><top style="thin"><color rgb="FF0D2231"/></top><bottom style="double"><color rgb="FF0D2231"/></bottom><diagonal/></border>
+<border><left/><right/><top/><bottom style="medium"><color rgb="FF0A85B8"/></bottom><diagonal/></border></borders>
 <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
-<cellXfs count="18">
+<cellXfs count="36">
 <xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1"/>
 <xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment vertical="center"/></xf>
 <xf numFmtId="3" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1"/>
@@ -64,6 +83,24 @@ const STYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <xf numFmtId="0" fontId="5" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment vertical="center"/></xf>
 <xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment vertical="bottom" indent="6"/></xf>
 <xf numFmtId="0" fontId="5" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment vertical="top" indent="6"/></xf>
+<xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
+<xf numFmtId="0" fontId="4" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment vertical="center"/></xf>
+<xf numFmtId="0" fontId="8" fillId="0" borderId="0" xfId="0" applyFont="1"/>
+<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" indent="1" vertical="center"/></xf>
+<xf numFmtId="3" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" indent="1" vertical="center"/></xf>
+<xf numFmtId="164" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" indent="1" vertical="center"/></xf>
+<xf numFmtId="165" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+<xf numFmtId="0" fontId="0" fillId="4" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" indent="1" vertical="center"/></xf>
+<xf numFmtId="3" fontId="0" fillId="4" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" indent="1" vertical="center"/></xf>
+<xf numFmtId="164" fontId="0" fillId="4" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" indent="1" vertical="center"/></xf>
+<xf numFmtId="165" fontId="0" fillId="4" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+<xf numFmtId="0" fontId="7" fillId="5" borderId="3" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" indent="1" vertical="center"/></xf>
+<xf numFmtId="3" fontId="7" fillId="5" borderId="3" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" indent="1" vertical="center"/></xf>
+<xf numFmtId="164" fontId="7" fillId="5" borderId="3" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" indent="1" vertical="center"/></xf>
+<xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+<xf numFmtId="0" fontId="5" fillId="0" borderId="0" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+<xf numFmtId="0" fontId="4" fillId="0" borderId="0" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+<xf numFmtId="0" fontId="0" fillId="0" borderId="4" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
 </cellXfs></styleSheet>`
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!)
@@ -96,13 +133,15 @@ function sheetXml(sh: Sheet) {
 <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
 ${sh.print ? '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>' : ''}
 <sheetViews><sheetView workbookViewId="0"${sh.print ? ' showGridLines="0"' : ''}>${pane}</sheetView></sheetViews>
+${sh.rowHeight ? `<sheetFormatPr defaultRowHeight="${sh.rowHeight}" customHeight="1"/>` : ''}
 <cols>${sh.widths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('')}</cols>
 <sheetData>
 ${rows}
 </sheetData>
 ${sh.autoFilter ? `<autoFilter ref="${sh.autoFilter}"/>` : ''}
 ${sh.merges?.length ? `<mergeCells count="${sh.merges.length}">${sh.merges.map((m) => `<mergeCell ref="${m}"/>`).join('')}</mergeCells>` : ''}
-${sh.print ? '<pageMargins left="0.6" right="0.6" top="0.6" bottom="0.6" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="portrait" fitToWidth="1" fitToHeight="0"/><ignoredErrors><ignoredError sqref="A1:Z500" numberStoredAsText="1"/></ignoredErrors>' : ''}
+${sh.print ? `<pageMargins left="0.5" right="0.5" top="0.6" bottom="0.7" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="${sh.landscape ? 'landscape' : 'portrait'}" fitToWidth="1" fitToHeight="0"/><headerFooter><oddFooter>&amp;L&amp;8PT Pandawa Amerta Packindo · ${esc(sh.name)}&amp;R&amp;8Halaman &amp;P dari &amp;N</oddFooter></headerFooter>` : ''}
+<ignoredErrors><ignoredError sqref="A1:${colName(Math.max(sh.widths.length, 1) - 1)}${Math.max(sh.rows.length, 1)}" numberStoredAsText="1"/></ignoredErrors>
 ${sh.images?.length ? '<drawing r:id="rId1"/>' : ''}
 </worksheet>`
 }
@@ -140,8 +179,10 @@ function sheetNames(names: string[]) {
 
 export function buildWorkbook(sheets: Sheet[]): Buffer {
   const names = sheetNames(sheets.map((s) => s.name))
-  const filterNames = sheets.map((s, i) => s.autoFilter
-    ? `<definedName name="_xlnm._FilterDatabase" localSheetId="${i}" hidden="1">'${esc(names[i])}'!${s.autoFilter.replace(/([A-Z]+)(\d+)/g, '$$$1$$$2')}</definedName>` : '').join('')
+  const abs = (ref: string) => ref.replace(/([A-Z]+)(\d+)/g, (_, c: string, r: string) => `$${c}$${r}`)
+  const filterNames = sheets.map((s, i) => (s.autoFilter
+    ? `<definedName name="_xlnm._FilterDatabase" localSheetId="${i}" hidden="1">'${esc(names[i])}'!${abs(s.autoFilter)}</definedName>` : '')
+    + (s.printTitleRow ? `<definedName name="_xlnm.Print_Titles" localSheetId="${i}">'${esc(names[i])}'!$${s.printTitleRow}:$${s.printTitleRow}</definedName>` : '')).join('')
   // Gambar: satu file media per Buffer unik, satu drawing per sheet yang bergambar
   const media = new Map<Buffer, string>()
   for (const sh of sheets) for (const im of sh.images ?? []) if (!media.has(im.png)) media.set(im.png, `image${media.size + 1}.png`)
@@ -168,32 +209,116 @@ export function buildWorkbook(sheets: Sheet[]): Buffer {
   return zip([...files.map(([n, s]) => [n, Buffer.from(s, 'utf8')] as [string, Buffer]), ...[...media].map(([b, n]) => [`xl/media/${n}`, b] as [string, Buffer])])
 }
 
-/* ---------- Tabel laporan (satu sheet) ---------- */
-export type XlsxCol = { label: string; kind?: 'number' | 'money' | 'date' | 'text'; width?: number }
+/* ---------- Logo perusahaan ---------- */
+let LOGO: Buffer | null | undefined
+/** Logo PAP (dibaca sekali). Null bila berkas tidak ada — dokumen tetap dibuat tanpa logo. */
+export function logoPng(): Buffer | null {
+  if (LOGO === undefined) { try { LOGO = readFileSync(join(process.cwd(), 'public', 'logo-mark.png')) } catch { LOGO = null } }
+  return LOGO
+}
 
-export function buildXlsx(sheetName: string, title: string, cols: XlsxCol[], rows: unknown[][]): Buffer {
-  const head = 3 // baris 1 judul, baris 2 kosong, baris 3 judul kolom
-  const val = (v: unknown, kind?: XlsxCol['kind']): Cell => {
-    if (v == null || v === '') return { v: null }
-    if ((kind === 'number' || kind === 'money') && !Number.isNaN(Number(v))) return { v: Number(v), s: kind === 'money' ? S.money : S.number }
-    if (kind === 'date') { const d = excelDate(String(v)); if (d != null) return { v: d, s: S.date } }
-    return { v: String(v) }
+export const COMPANY = 'PT Pandawa Amerta Packindo'
+export const TAGLINE = 'Flexible Plastic Packaging Manufacture'
+
+/**
+ * Logo transparan di tengah area tabel (dari judul kolom sampai catatan kaki).
+ * Ukuran mengikuti lebar tabel agar proporsional di laporan sempit maupun lebar.
+ */
+function watermark(png: Buffer, widths: number[], fromRow: number, rowCount: number) {
+  const tableW = widths.reduce((t, w) => t + Math.round(w * 7 + 5), 0)
+  const areaH = Math.max(0, rowCount - fromRow) * 24 // ±24 px per baris (18 pt)
+  const size = Math.round(Math.max(140, Math.min(320, tableW * 0.4, Math.max(areaH, 200) * 0.9)))
+  return { png, col: 0, row: fromRow, dx: Math.max(0, Math.round((tableW - size) / 2)), dy: Math.max(0, Math.round((areaH - size) / 2)), w: size, h: size, alpha: 8 }
+}
+
+/* ---------- Tabel laporan (satu sheet) ---------- */
+export type XlsxCol = { label: string; kind?: 'number' | 'money' | 'date' | 'text'; width?: number; total?: boolean }
+
+const STYLE_OF = {
+  plain: { text: S.rText, number: S.rNumber, money: S.rMoney, date: S.rDate },
+  zebra: { text: S.zText, number: S.zNumber, money: S.zMoney, date: S.zDate },
+} as const
+
+/**
+ * Laporan tabel resmi: kop berlogo, judul, keterangan periode, judul kolom berwarna,
+ * baris selang-seling, baris total untuk kolom angka, filter, dan siap cetak.
+ */
+export function buildXlsx({ sheetName, title, period, cols, rows, note, address }: {
+  sheetName: string; title: string; period?: string; cols: XlsxCol[]; rows: unknown[][]; note?: string
+  /** Alamat perusahaan di kop (lihat companyAddress()). */
+  address?: string | null
+}): Buffer {
+  // Kop surat rata tengah: [logo], nama perusahaan, tagline, alamat, garis
+  const png = logoPng()
+  const span = (v: string, s: number): Cell[] => cols.map((_, i) => (i === 0 ? { v, s } : { v: null, s }))
+  const kop: Cell[][] = [
+    ...(png ? [[]] : []),
+    span(COMPANY, S.titleCenter),
+    span(TAGLINE, S.mutedCenter),
+    ...(address ? [span(address, S.mutedCenter)] : []),
+    cols.map(() => ({ v: null, s: S.rule })),
+  ]
+  const HEAD = kop.length + 4 // indeks baris judul kolom (0-based): kop, kosong, judul, keterangan, kosong
+  const kindOf = (c: XlsxCol) => c.kind ?? 'text'
+  const cell = (v: unknown, c: XlsxCol, zebra: boolean): Cell => {
+    const st = STYLE_OF[zebra ? 'zebra' : 'plain']
+    const k = kindOf(c)
+    if (v == null || v === '') return { v: null, s: st.text }
+    if ((k === 'number' || k === 'money') && !Number.isNaN(Number(v))) return { v: Number(v), s: st[k] }
+    if (k === 'date') { const d = excelDate(String(v)); if (d != null) return { v: d, s: st.date } }
+    return { v: String(v), s: st.text }
   }
-  const widths = cols.map((c, i) => c.width ?? Math.min(48, Math.max(c.label.length + 2, ...rows.slice(0, 500).map((r) => {
-    const v = r[i]; if (v == null) return 4
-    return (c.kind === 'money' ? `Rp ${Math.round(Number(v)).toLocaleString('id-ID')}` : String(v)).length + 2
-  }), c.kind === 'date' ? 12 : 6)))
+  const sums = cols.map((c, i) => (kindOf(c) === 'number' || kindOf(c) === 'money') && c.total !== false
+    ? rows.reduce<number>((t, r) => t + (Number.isFinite(Number(r[i])) ? Number(r[i]) : 0), 0) : null)
+  const hasTotal = rows.length > 1 && sums.some((v) => v != null)
+
+  // Lebar: muat isi terpanjang & judul kolom (+ ruang tombol filter), dibatasi agar tidak terlalu lebar
+  const widths = cols.map((c, i) => c.width ?? Math.min(42, Math.max(
+    Math.min(c.label.length, 16) + 7,
+    c.kind === 'date' ? 12 : 8,
+    ...rows.slice(0, 1000).map((r) => {
+      const v = r[i]; if (v == null) return 0
+      return (c.kind === 'money' ? `Rp ${Math.round(Number(v)).toLocaleString('id-ID')}` : c.kind === 'number' ? Number(v).toLocaleString('id-ID') : String(v)).length + 3
+    }),
+    sums[i] != null ? `Rp ${Math.round(sums[i]!).toLocaleString('id-ID')}`.length + 3 : 0,
+  )))
+
+  const printed = new Intl.DateTimeFormat('id-ID', { dateStyle: 'long', timeStyle: 'short', timeZone: 'Asia/Jakarta' }).format(new Date())
+  const meta = [period && `Periode: ${period}`, `Dicetak: ${printed} WIB`, `${rows.length.toLocaleString('id-ID')} data`].filter(Boolean).join('   ·   ')
+  const lastCol = colName(cols.length - 1)
+  const lastData = HEAD + rows.length // indeks 0-based baris data terakhir
+  const tableW = widths.reduce((t, w) => t + Math.round(w * 7 + 5), 0)
+  const LOGO_PX = 54
+
+  const out: Cell[][] = [
+    ...kop,
+    [],
+    span(title, S.reportTitleCenter),
+    span(meta, S.mutedCenter),
+    [],
+    cols.map((c) => ({ v: c.label, s: S.headCenter })),
+    ...rows.map((r, ri) => cols.map((c, i) => cell(r[i], c, ri % 2 === 1))),
+  ]
+  if (hasTotal) out.push(cols.map((c, i) => (i === 0 ? { v: 'TOTAL', s: S.totText } : sums[i] != null ? { v: sums[i], s: kindOf(c) === 'money' ? S.totMoney : S.totNumber } : { v: null, s: S.totText })))
+  out.push([], [{ v: note ?? `Dokumen ini dibuat otomatis oleh PAP People — ${COMPANY}.`, s: S.footnote }])
+
   return buildWorkbook([{
     name: sheetName,
     widths,
-    freezeRow: head,
-    rows: [
-      [{ v: title, s: S.title }],
-      [],
-      cols.map((c) => ({ v: c.label, s: S.head })),
-      ...rows.map((r) => cols.map((c, i) => val(r[i], c.kind))),
-    ],
-    autoFilter: rows.length ? `A${head}:${colName(cols.length - 1)}${rows.length + head}` : undefined,
+    rowHeight: 18,
+    heights: { ...(png ? { 0: 46 } as Record<number, number> : {}), [kop.length - 1]: 6, [HEAD - 4]: 10, [HEAD - 3]: 22, [HEAD - 2]: 16, [HEAD - 1]: 10, [HEAD]: 32, ...(hasTotal ? { [lastData + 1]: 22 } : {}) },
+    freezeRow: HEAD + 1,
+    rows: out,
+    autoFilter: rows.length ? `A${HEAD + 1}:${lastCol}${lastData + 1}` : undefined,
+    print: true,
+    landscape: cols.length > 6,
+    printTitleRow: HEAD + 1,
+    // Rapikan kop: gabungkan sel tiap baris kop & judul selebar tabel
+    merges: cols.length > 1 ? [...kop.keys(), HEAD - 3, HEAD - 2].filter((r) => out[r]?.[0]?.v != null).map((r) => `A${r + 1}:${lastCol}${r + 1}`) : undefined,
+    images: png ? [
+      { png, col: 0, row: 0, dx: Math.max(0, Math.round((tableW - LOGO_PX) / 2)), dy: 3, w: LOGO_PX, h: LOGO_PX }, // logo kop
+      watermark(png, widths, HEAD, out.length), // logo transparan di tengah tabel
+    ] : undefined,
   }])
 }
 

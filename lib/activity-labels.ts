@@ -18,7 +18,7 @@ export const ACTION_LABEL: Record<string, string> = {
   hris_leave_balance_update: 'Ubah saldo cuti', hris_nip_generate: 'Buat NIP',
   hris_payroll_compute: 'Hitung payroll', hris_payroll_status: 'Ubah status payroll', hris_payroll_delete: 'Hapus payroll',
   hris_payroll_settings: 'Ubah pengaturan payroll', hris_payroll_members: 'Ubah peserta payroll',
-  hris_payslip_export: 'Ekspor slip gaji (Excel)', hris_payslip_print: 'Cetak slip gaji (PDF)',
+  hris_payslip_export: 'Ekspor slip gaji (Excel)', report_print: 'Cetak laporan (PDF)', hris_payslip_print: 'Cetak slip gaji (PDF)',
   hris_role_create: 'Tambah role menu', hris_role_update: 'Ubah role menu', hris_role_delete: 'Hapus role menu',
   hris_roster_update: 'Ubah roster shift', trash_restore: 'Pulihkan dari tempat sampah', trash_purge: 'Hapus permanen',
   export: 'Ekspor / unduh data',

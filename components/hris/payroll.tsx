@@ -178,6 +178,7 @@ export function PayrollRunPage({ id }: { id: number }) {
                 {d.run.kind === 'gaji' && <>
                   <DropdownMenuSeparator />
                   <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">Rekap payroll</DropdownMenuLabel>
+                  <DropdownMenuItem onSelect={() => window.open(`/cetak/laporan?type=payroll&month=${d.run.period}`, '_blank')}><FileText /> PDF</DropdownMenuItem>
                   <DropdownMenuItem onSelect={() => exportAs('xlsx')}><FileSpreadsheet /> Excel</DropdownMenuItem>
                   <DropdownMenuItem onSelect={() => exportAs('csv')}><Download /> CSV</DropdownMenuItem>
                 </>}

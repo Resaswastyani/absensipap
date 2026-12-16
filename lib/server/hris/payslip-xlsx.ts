@@ -1,15 +1,6 @@
 import 'server-only'
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
-import { S, type Cell, type Sheet } from '@/lib/server/xlsx'
+import { COMPANY, logoPng, S, TAGLINE, type Cell, type Sheet } from '@/lib/server/xlsx'
 import { dateLabel, monthLabel, SLIP_KIND, slipLines, type SlipData } from './payslips'
-
-/** Logo PAP (dibaca sekali). Bila berkas tidak ada, slip tetap dibuat tanpa logo. */
-let LOGO: Buffer | null | undefined
-const logo = () => {
-  if (LOGO === undefined) { try { LOGO = readFileSync(join(process.cwd(), 'public', 'logo-mark.png')) } catch { LOGO = null } }
-  return LOGO
-}
 
 /** Satu slip gaji sebagai sheet siap cetak (A4, tanpa garis bantu) — isinya sama dengan slip di aplikasi. */
 export function payslipSheet(d: SlipData, sheetName?: string): Sheet {
@@ -22,9 +13,9 @@ export function payslipSheet(d: SlipData, sheetName?: string): Sheet {
   const blank = () => rows.push([])
   const info = (label: string, value: string | null | undefined) => { if (value) push({ v: label, s: S.label }, { v: value, s: S.plain }) }
 
-  const png = logo()
-  push({ v: 'PT Pandawa Amerta Packindo', s: png ? S.titleIndent : S.title })
-  push({ v: 'Flexible Plastic Packaging Manufacture', s: png ? S.mutedIndent : S.muted }, { v: 'RAHASIA', s: S.badge })
+  const png = logoPng()
+  push({ v: COMPANY, s: png ? S.titleIndent : S.title })
+  push({ v: TAGLINE, s: png ? S.mutedIndent : S.muted }, { v: 'RAHASIA', s: S.badge })
   blank()
   push({ v: `${(SLIP_KIND[d.kind] ?? 'Slip Gaji').toUpperCase()} — ${monthLabel(d.period).toUpperCase()}`, s: S.section }, { v: null, s: S.section })
   merges.push(`A${rows.length}:B${rows.length}`)

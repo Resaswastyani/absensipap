@@ -5,7 +5,7 @@ import { ApiError } from '@/lib/server/api'
 import { getCurrentUser } from '@/lib/server/auth'
 import { contextFrom, requestContext } from '@/lib/server/request-context'
 import { dateLabel, loadSlips, monthLabel, slipLines, terbilang, type SlipData } from '@/lib/server/hris/payslips'
-import { PrintBar } from './print-bar'
+import { PrintBar } from '../print-bar'
 
 export const metadata: Metadata = { title: 'Pratinjau slip gaji' }
 export const dynamic = 'force-dynamic'
@@ -175,7 +175,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ i
           .slip-list { gap: 0 !important; padding: 0 !important; }
         }
       `}</style>
-      <PrintBar count={slips.length} title={first ? `${first.kind === 'thr' ? 'Slip THR' : first.kind === 'bonus' ? 'Slip bonus' : 'Slip gaji'} · ${monthLabel(first.period)}${slips.length === 1 ? ` · ${first.name}` : ''}` : 'Slip gaji'} fileTitle={fileTitle} disabled={!slips.length} />
+      <PrintBar subtitle={slips.length > 1 ? `${slips.length} slip · satu halaman A4 per pegawai` : 'Pratinjau A4'} title={first ? `${first.kind === 'thr' ? 'Slip THR' : first.kind === 'bonus' ? 'Slip bonus' : 'Slip gaji'} · ${monthLabel(first.period)}${slips.length === 1 ? ` · ${first.name}` : ''}` : 'Slip gaji'} fileTitle={fileTitle} disabled={!slips.length} />
       {error ? (
         <div className="mx-auto mt-10 max-w-md bg-white p-6 text-center text-sm text-[#111] shadow">{error}</div>
       ) : (

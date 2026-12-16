@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
-import { ChevronLeft, ChevronRight, Download, Image as ImageIcon, Pencil, Search } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Download, FileSpreadsheet, FileText, Image as ImageIcon, Pencil, Search } from 'lucide-react'
 import { api, errorMessage } from '@/lib/client'
 import { currentMonth, duration, hm, longDate, STATUS_LABEL, todayLocal } from '@/lib/format'
 import { cn } from '@/lib/utils'
@@ -144,8 +144,13 @@ export function AdminAttendance() {
         {photo && <img className="aspect-square w-full rounded-lg bg-muted object-cover" src={`/api/attendance/${photo.id}/photo?kind=${photo.kind}`} alt={`Foto verifikasi ${photo.name}`} />}
       </Modal>
 
-      <Modal open={exportOpen} onClose={() => setExportOpen(false)} title="Ekspor rekap bulanan" description="File CSV, dapat dibuka di Excel." size="sm"
-        footer={<><Button variant="secondary" onClick={() => setExportOpen(false)}>Batal</Button><UIButton asChild><a href={`/api/admin/attendance/export?month=${exportMonth}`} onClick={() => setExportOpen(false)}><Download /> Unduh</a></UIButton></>}>
+      <Modal open={exportOpen} onClose={() => setExportOpen(false)} title="Ekspor rekap bulanan" description="Absensi harian semua karyawan dalam satu bulan." size="sm"
+        footer={<>
+          <Button variant="secondary" onClick={() => setExportOpen(false)}>Batal</Button>
+          <UIButton asChild variant="outline"><a href={`/api/admin/attendance/export?month=${exportMonth}&format=csv`} onClick={() => setExportOpen(false)}><Download /> CSV</a></UIButton>
+          <UIButton asChild variant="outline"><a href={`/cetak/laporan?type=absensi_harian&period=month&month=${exportMonth}`} target="_blank" rel="noopener" onClick={() => setExportOpen(false)}><FileText /> PDF</a></UIButton>
+          <UIButton asChild><a href={`/api/admin/attendance/export?month=${exportMonth}&format=xlsx`} onClick={() => setExportOpen(false)}><FileSpreadsheet /> Excel</a></UIButton>
+        </>}>
         <Field label="Bulan" htmlFor="exp-month"><Input id="exp-month" type="month" value={exportMonth} max={currentMonth()} onChange={(e) => setExportMonth(e.target.value)} /></Field>
       </Modal>
     </div>

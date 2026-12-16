@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { BarChart3, CalendarCheck2, ClipboardList, Download, FileSpreadsheet, Palmtree, ReceiptText, Timer, Users, Wallet } from 'lucide-react'
+import { BarChart3, CalendarCheck2, ClipboardList, Download, FileSpreadsheet, FileText, Palmtree, ReceiptText, Timer, Users, Wallet } from 'lucide-react'
 import { api, errorMessage } from '@/lib/client'
 import { shortDate } from '@/lib/format'
 import { cn } from '@/lib/utils'
@@ -77,6 +77,7 @@ export function ReportsPage() {
       <PageHeader title="Laporan" description="Laporan HR harian, rentang tanggal, bulanan, atau tahunan. Unduh sebagai Excel atau CSV." />
       <Card flush title={d?.title ?? LIST.find((x) => x.key === key)?.title} description={LIST.find((x) => x.key === key)?.desc}
         actions={<>
+          <Button size="sm" variant="secondary" icon={<FileText />} disabled={!ready} onClick={() => { if (ready) window.open(`/cetak/laporan?${qs}`, '_blank') }}>PDF</Button>
           <Button size="sm" variant="secondary" icon={<FileSpreadsheet />} disabled={!ready} onClick={() => download('xlsx')}>Excel</Button>
           <Button size="sm" variant="secondary" icon={<Download />} disabled={!ready} onClick={() => download('csv')}>CSV</Button>
         </>}>
