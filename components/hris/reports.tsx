@@ -79,7 +79,7 @@ export function ReportsPage() {
           <Button size="sm" variant="secondary" icon={<FileSpreadsheet />} disabled={!ready} onClick={() => download('xlsx')}>Excel</Button>
           <Button size="sm" variant="secondary" icon={<Download />} disabled={!ready} onClick={() => download('csv')}>CSV</Button>
         </>}>
-        <Toolbar>
+        <Toolbar className="grid-cols-[minmax(0,1fr)] [&>*]:min-w-0">
           <NativeSelect aria-label="Jenis laporan" className="sm:w-72" value={key} onChange={(e) => setKey(e.target.value)}>
             {LIST.map((r) => <option key={r.key} value={r.key}>{r.title}</option>)}
           </NativeSelect>
@@ -97,10 +97,10 @@ export function ReportsPage() {
             </div>
             {eff === 'day' && <Input type="date" className="sm:w-44" value={date} max={todayStr()} onChange={(e) => setDate(e.target.value)} aria-label="Tanggal" />}
             {eff === 'range' && (
-              <div className="flex w-full items-center gap-2 sm:w-auto">
-                <Input type="date" className="min-w-0 flex-1 sm:w-40 sm:flex-none" value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} aria-label="Dari tanggal" />
+              <div className="grid w-full grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 sm:flex sm:w-auto">
+                <Input type="date" className="min-w-0 sm:w-40" value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} aria-label="Dari tanggal" />
                 <span className="text-sm text-muted-foreground">s/d</span>
-                <Input type="date" className="min-w-0 flex-1 sm:w-40 sm:flex-none" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} aria-label="Sampai tanggal" />
+                <Input type="date" className="min-w-0 sm:w-40" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} aria-label="Sampai tanggal" />
               </div>
             )}
             {eff === 'month' && <Input type="month" className="sm:w-44" value={month} onChange={(e) => setMonth(e.target.value)} aria-label="Bulan" />}
