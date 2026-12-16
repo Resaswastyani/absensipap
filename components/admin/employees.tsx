@@ -68,7 +68,7 @@ export function AdminEmployees() {
         actions={<Button icon={<Plus />} onClick={() => setEditing('new')}>Tambah karyawan</Button>} />
 
       <Card flush>
-        <div className="grid gap-3 border-b p-4 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_repeat(3,minmax(0,11rem))]">
+        <div data-toolbar className="grid gap-2.5 border-b px-4 py-3 sm:px-5 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_repeat(3,minmax(0,11rem))]">
           <div className="relative sm:col-span-2 lg:col-span-1">
             <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input aria-label="Cari karyawan" placeholder="Cari nama, NIK, email, jabatan" className="pl-9" value={q} onChange={(e) => setQ(e.target.value)} />

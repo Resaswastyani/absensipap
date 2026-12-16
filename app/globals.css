@@ -118,7 +118,7 @@
    Tabel responsif (.rtable)
    - HP (<768px): setiap baris menjadi kartu berlabel (data-label)
    - Tablet & laptop: kolom [data-wide] disembunyikan, tabel bisa digeser
-   - Desktop lebar (>=1440px): semua kolom tampil
+   - Desktop lebar (>=1600px): semua kolom tampil
    Atribut sel: data-primary (judul kartu), data-label, data-wide,
    data-desktop (hanya layar lebar), data-text (teks panjang di rtable-stats)
    ========================================================= */
@@ -145,9 +145,12 @@
   .rtable td[data-label='Aksi'] { position: sticky; right: 0; background: var(--card); box-shadow: -8px 0 8px -8px color-mix(in srgb, var(--foreground) 12%, transparent); }
   .rtable tbody tr:hover td[data-label='Aksi'] { background: color-mix(in srgb, var(--primary) 4%, var(--card)); }
 }
-@media (min-width: 768px) and (max-width: 1439px) {
+@media (min-width: 768px) and (max-width: 1599px) {
   .rtable [data-wide] { display: none; }
 }
+
+/* Toolbar halaman + bilah filter tabel tampil sebagai satu bilah */
+[data-toolbar]:has(+ [data-paged-bar]) { border-bottom: 0; padding-bottom: 0; }
 
 @media (max-width: 767px) {
   .rtable thead { display: none; }

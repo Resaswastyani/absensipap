@@ -76,7 +76,7 @@ export function ActivityLog({ embedded = false }: { embedded?: boolean }) {
         ))}
       </div>
       <Card flush title={embedded ? 'Log aktivitas' : undefined} description={embedded ? 'Semua aksi semua pengguna beserta perangkatnya.' : undefined}>
-        <div className="grid grid-cols-[minmax(0,1fr)] gap-2 border-b p-4 sm:flex sm:flex-wrap sm:items-center">
+        <div data-toolbar className="grid grid-cols-[minmax(0,1fr)] gap-2 border-b px-4 py-3 sm:px-5 sm:flex sm:flex-wrap sm:items-center">
           <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 sm:flex">
             <Input type="date" className="min-w-0 sm:w-40" value={from} max={to} onChange={(e) => setFrom(e.target.value)} aria-label="Dari tanggal" />
             <span className="text-sm text-muted-foreground">s/d</span>

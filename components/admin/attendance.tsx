@@ -89,7 +89,7 @@ export function AdminAttendance() {
       </div>
 
       <Card flush>
-        <div className="grid gap-3 border-b p-4 sm:grid-cols-[minmax(0,1fr)_14rem]">
+        <div data-toolbar className="grid gap-2.5 border-b px-4 py-3 sm:px-5 sm:grid-cols-[minmax(0,1fr)_14rem]">
           <div className="relative">
             <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input aria-label="Cari karyawan" placeholder="Cari nama atau NIK" className="pl-9" value={q} onChange={(e) => setQ(e.target.value)} />

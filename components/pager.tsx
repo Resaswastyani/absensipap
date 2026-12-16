@@ -133,7 +133,7 @@ export function Paged<T>({ items, size, resetKey, label, children, search = true
   return (
     <>
       {showBar && (
-        <div data-noprint className="flex flex-col gap-2.5 border-b px-4 py-3 sm:px-5 md:flex-row md:flex-wrap md:items-center">
+        <div data-noprint data-paged-bar className="flex flex-col gap-2.5 border-b px-4 py-3 sm:px-5 md:flex-row md:flex-wrap md:items-center">
           {search !== false && (
             <label className="relative block md:w-72 lg:w-80">
               <span className="sr-only">{placeholder}</span>

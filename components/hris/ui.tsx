@@ -99,7 +99,7 @@ export function DL({ items, cols = 2 }: { items: [string, ReactNode][]; cols?: 1
 
 /** Toolbar filter di atas tabel. */
 export function Toolbar({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={cn('grid gap-2.5 border-b px-4 py-3 sm:flex sm:flex-wrap sm:items-center sm:px-5', className)}>{children}</div>
+  return <div data-toolbar className={cn('grid gap-2.5 border-b px-4 py-3 sm:flex sm:flex-wrap sm:items-center sm:px-5', className)}>{children}</div>
 }
 
 /** State yang bisa diisi dari URL (?name=...), agar submenu bisa membuka tab/filter tertentu. */
