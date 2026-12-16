@@ -19,6 +19,8 @@ function createPool() {
     decimalNumbers: true,
     timezone: '+07:00',
     charset: 'utf8mb4',
+    // Satu perintah per panggilan: "...; DROP TABLE ..." tidak akan pernah dijalankan.
+    multipleStatements: false,
   })
 }
 
@@ -26,7 +28,22 @@ export const pool: Pool = globalThis.__papPool ?? createPool()
 if (process.env.NODE_ENV !== 'production') globalThis.__papPool = pool
 
 type Param = string | number | boolean | null | Date
+
+/**
+ * Lapis kedua anti SQL injection. Nilai dari pengguna wajib dikirim lewat placeholder `?`
+ * (prepared statement); teks SQL hanya boleh berisi konstanta dari kode. Query ditolak bila
+ * jumlah placeholder tidak cocok dengan jumlah nilai, atau bila di luar literal ada titik koma
+ * di tengah / komentar SQL — tanda khas teks pengguna yang tersisip langsung ke query.
+ */
+export function guardSql(sql: string, params: readonly unknown[]) {
+  const bare = sql.replace(/'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"|`[^`]*`/g, "''")
+  if (/;\s*\S|--\s|\/\*|#/.test(bare)) throw new Error('Query ditolak: pola SQL tidak aman.')
+  const holes = (bare.match(/\?/g) ?? []).length
+  if (holes !== params.length) throw new Error(`Query ditolak: ${holes} placeholder untuk ${params.length} nilai.`)
+}
+
 export async function query<T = RowDataPacket>(sql: string, params: Param[] = []): Promise<T[]> {
+  guardSql(sql, params)
   const [rows] = await pool.execute<RowDataPacket[]>(sql, params)
   return rows as T[]
 }
@@ -37,6 +54,7 @@ export async function queryOne<T = RowDataPacket>(sql: string, params: Param[] =
 }
 
 export async function execute(sql: string, params: Param[] = []): Promise<ResultSetHeader> {
+  guardSql(sql, params)
   const [result] = await pool.execute<ResultSetHeader>(sql, params)
   return result
 }
