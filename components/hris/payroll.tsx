@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
-import { ArrowLeft, Calculator, ChevronRight, Download, Lock, Printer, RotateCcw, Trash2, Wallet } from 'lucide-react'
+import { ArrowLeft, BadgeCheck, Calculator, ChevronRight, Download, FileSpreadsheet, Landmark, Lock, MinusCircle, Printer, RotateCcw, ShieldCheck, Trash2, Users, Wallet } from 'lucide-react'
 import { api, errorMessage } from '@/lib/client'
 import { dateTime, shortDate } from '@/lib/format'
 import { cn } from '@/lib/utils'
@@ -155,7 +155,7 @@ export function PayrollRunPage({ id }: { id: number }) {
   if (error) return <Alert tone="danger">{error}</Alert>
   if (!d) return <Card><Skeleton rows={8} /></Card>
   const t = d.run.totals
-  const csv = () => { window.location.href = `/api/hris/reports?type=payroll&month=${d.run.period}&format=csv` }
+  const exportAs = (format: 'csv' | 'xlsx') => { window.location.href = `/api/hris/reports?type=payroll&month=${d.run.period}&format=${format}` }
 
   return (
     <div className="grid grid-cols-1 gap-6">
@@ -163,7 +163,10 @@ export function PayrollRunPage({ id }: { id: number }) {
       <PageHeader title={`${KIND[d.run.kind]} · ${periodLabel(d.run.period)}`}
         description={<span className="inline-flex flex-wrap items-center gap-2"><ReqStatus status={d.run.status} />{d.items[0]?.details.window && <span>Rentang absensi {shortDate(d.items[0].details.window.start)} – {shortDate(d.items[0].details.window.end)}</span>}</span>}
         actions={<>
-          {d.run.kind === 'gaji' && <Button variant="secondary" icon={<Download />} onClick={csv}>CSV</Button>}
+          {d.run.kind === 'gaji' && <>
+            <Button variant="secondary" icon={<FileSpreadsheet />} onClick={() => exportAs('xlsx')}>Excel</Button>
+            <Button variant="secondary" icon={<Download />} onClick={() => exportAs('csv')}>CSV</Button>
+          </>}
           {d.run.status === 'draft' && <>
             <Button variant="secondary" icon={<Trash2 />} onClick={() => setConfirm('hapus')}>Hapus</Button>
             <Button variant="secondary" icon={<RotateCcw />} loading={busy && !confirm} onClick={recompute}>Hitung ulang</Button>
@@ -175,25 +178,45 @@ export function PayrollRunPage({ id }: { id: number }) {
           </>}
         </>} />
       {t && (
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
-          {([['Pegawai', String(t.pegawai)], ['Gaji bruto', rupiah(t.gross)], ['Potongan', rupiah(Number(t.potongan) + Number(t.bpjs_pegawai))], ['BPJS perusahaan', rupiah(t.bpjs_perusahaan)], ['PPh21', rupiah(t.pph21)], ['Total diterima', rupiah(t.thp)]] as const).map(([l, v], i) => (
-            <Card key={l} className={cn(i === 5 && 'border-primary/30 bg-primary/[0.04]')}><p className="text-xs text-muted-foreground">{l}</p><p className="money mt-1 text-lg font-semibold">{v}</p></Card>
-          ))}
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 2xl:grid-cols-6">
+          {([
+            ['Pegawai', null, t.pegawai, 'orang', Users, 'bg-primary/10 text-primary'],
+            ['Gaji bruto', 'Rp', t.gross, null, Wallet, 'bg-info/10 text-info'],
+            ['Potongan', 'Rp', Number(t.potongan) + Number(t.bpjs_pegawai), null, MinusCircle, 'bg-warning/10 text-warning'],
+            ['BPJS perusahaan', 'Rp', t.bpjs_perusahaan, null, ShieldCheck, 'bg-success/10 text-success'],
+            ['PPh21', 'Rp', t.pph21, null, Landmark, 'bg-muted text-muted-foreground'],
+            ['Total diterima', 'Rp', t.thp, null, BadgeCheck, 'bg-white/15 text-white'],
+          ] as const).map(([l, pre, v, unit, Icon, tone], i) => {
+            const hero = i === 5
+            return (
+              <div key={l} className={cn('flex min-w-0 flex-col justify-between gap-3 rounded-xl border p-4 shadow-xs', hero ? 'col-span-2 border-transparent bg-[#0d2231] text-white sm:col-span-3 2xl:col-span-1 dark:bg-[#123047]' : 'bg-card')}>
+                <div className="flex items-center justify-between gap-2">
+                  <span className={cn('text-[13px] leading-tight', hero ? 'text-white/75' : 'text-muted-foreground')}>{l}</span>
+                  <span className={cn('grid size-7 shrink-0 place-items-center rounded-lg [&_svg]:size-3.5', tone)}><Icon /></span>
+                </div>
+                <p className="money flex min-w-0 items-baseline gap-1 whitespace-nowrap">
+                  {pre && <span className={cn('text-xs font-medium', hero ? 'text-white/70' : 'text-muted-foreground')}>{pre}</span>}
+                  <span className={cn('truncate font-semibold tracking-tight', hero ? 'text-2xl' : 'text-xl')}>{Math.round(Number(v)).toLocaleString('id-ID')}</span>
+                  {unit && <span className="text-xs text-muted-foreground">{unit}</span>}
+                </p>
+              </div>
+            )
+          })}
         </div>
       )}
       <Card flush>
         {d.items.length === 0 ? <EmptyState title="Tidak ada pegawai dihitung" description="Pastikan struktur gaji pegawai sudah diisi dan ditandai ikut payroll bulanan." /> : (
           <table className="rtable">
-            <thead><tr><th data-wide>NIP</th><th>Nama</th><th>Gaji Bruto</th><th>Potongan</th><th>PPh21</th><th>Gaji Diterima</th><th className="w-0" /></tr></thead>
+            <thead><tr><th data-wide>NIP</th><th>Nama</th><th className="text-right">Gaji Bruto</th><th className="text-right">Potongan</th><th className="text-right">PPh21</th><th className="text-right">Gaji Diterima</th><th className="w-0" /></tr></thead>
             <tbody>
               {d.items.map((i) => (
                 <tr key={i.id} className="cursor-pointer" onClick={() => setSlip(i)}>
                   <td data-label="NIP" data-wide className="money text-muted-foreground">{i.nik}</td>
                   <td data-primary><span className="flex items-center gap-3"><Avatar name={i.name} size={32} /><span><span className="block font-medium">{i.name}</span><span className="sub">{i.department ?? i.nik}</span></span></span></td>
-                  <td data-label="Gaji Bruto" className="money">{rupiah(i.gross)}</td>
-                  <td data-label="Potongan" className="money">{rupiah(Number(i.deductions) + Number(i.bpjs_employee))}</td>
-                  <td data-label="PPh21" className="money">{rupiah(i.pph21)}</td>
-                  <td data-label="Gaji Diterima" className={cn('money font-semibold', Number(i.thp) < 0 && 'text-destructive')}>{rupiah(i.thp)}</td>
+                  <td data-label="Gaji Bruto" className="money md:text-right">{rupiah(i.gross)}</td>
+                  <td data-label="Potongan" className="money md:text-right">{rupiah(Number(i.deductions) + Number(i.bpjs_employee))}</td>
+                  <td data-label="PPh21" className="money md:text-right">{rupiah(i.pph21)}</td>
+                  <td data-label="Gaji Diterima" className={cn('money font-semibold md:text-right', Number(i.thp) < 0 && 'text-destructive')}>{rupiah(i.thp)}</td>
                   <td data-desktop><ChevronRight className="size-4 text-muted-foreground" /></td>
                 </tr>
               ))}

@@ -4,6 +4,7 @@ import { ApiError, ok, route } from '@/lib/server/api'
 import { query } from '@/lib/server/db'
 import { canMenu } from '@/lib/server/auth'
 import { monthRange, nowJakarta } from '@/lib/server/time'
+import { buildXlsx } from '@/lib/server/xlsx'
 
 type Col = { key: string; label: string; kind?: 'number' | 'money' | 'date' }
 type Report = { title: string; columns: Col[]; sql: string; params: (m: { start: string; end: string; month: string }) => (string | number)[] }
@@ -217,6 +218,19 @@ export const GET = route('any', async ({ req, user }) => {
   const rows = (await query<Record<string, unknown>>(rep.sql, rep.params({ start, end, month }))).map((r) =>
     'jenis' in r && typeof r.jenis === 'string' && REQUEST_TYPE_MAP[r.jenis] ? { ...r, jenis: REQUEST_TYPE_MAP[r.jenis].label } : r)
 
+  if (sp.get('format') === 'xlsx') {
+    const [y, m] = month.split('-').map(Number)
+    const periode = new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString('id-ID', { month: 'long', year: 'numeric', timeZone: 'UTC' })
+    const buf = buildXlsx(rep.title, `${rep.title} — ${key === 'pegawai' ? 'per ' + nowJakarta().date : periode} · PT Pandawa Amerta Packindo`,
+      rep.columns.map((c) => ({ label: c.label, kind: c.kind })), rows.map((r) => rep.columns.map((c) => r[c.key])))
+    return new NextResponse(new Uint8Array(buf), {
+      headers: {
+        'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        'Content-Disposition': `attachment; filename="${key}-${month}.xlsx"`,
+        'Cache-Control': 'no-store',
+      },
+    })
+  }
   if (sp.get('format') === 'csv') {
     const lines = [rep.columns.map((c) => csvCell(c.label)).join(';'), ...rows.map((r) => rep.columns.map((c) => csvCell(r[c.key])).join(';'))]
     return new NextResponse('﻿' + lines.join('\r\n'), {

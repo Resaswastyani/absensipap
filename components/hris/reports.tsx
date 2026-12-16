@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { BarChart3, CalendarCheck2, ClipboardList, Download, Palmtree, ReceiptText, Timer, Users, Wallet } from 'lucide-react'
+import { BarChart3, CalendarCheck2, ClipboardList, Download, FileSpreadsheet, Palmtree, ReceiptText, Timer, Users, Wallet } from 'lucide-react'
 import { api, errorMessage } from '@/lib/client'
 import { shortDate } from '@/lib/format'
 import { cn } from '@/lib/utils'
@@ -56,9 +56,12 @@ export function ReportsPage() {
 
   return (
     <div className="grid grid-cols-1 gap-6">
-      <PageHeader title="Laporan" description="Laporan HR per bulan. Unduh sebagai CSV untuk diolah di Excel." />
+      <PageHeader title="Laporan" description="Laporan HR per bulan. Unduh sebagai Excel atau CSV." />
       <Card flush title={d?.title ?? LIST.find((x) => x.key === key)?.title} description={LIST.find((x) => x.key === key)?.desc}
-        actions={<Button size="sm" variant="secondary" icon={<Download />} onClick={() => { window.location.href = `/api/hris/reports?type=${key}&month=${month}&format=csv` }}>Unduh CSV</Button>}>
+        actions={<>
+          <Button size="sm" variant="secondary" icon={<FileSpreadsheet />} onClick={() => { window.location.href = `/api/hris/reports?type=${key}&month=${month}&format=xlsx` }}>Excel</Button>
+          <Button size="sm" variant="secondary" icon={<Download />} onClick={() => { window.location.href = `/api/hris/reports?type=${key}&month=${month}&format=csv` }}>CSV</Button>
+        </>}>
         <Toolbar>
           <NativeSelect aria-label="Jenis laporan" className="sm:w-72" value={key} onChange={(e) => setKey(e.target.value)}>
             {LIST.map((r) => <option key={r.key} value={r.key}>{r.title}</option>)}
