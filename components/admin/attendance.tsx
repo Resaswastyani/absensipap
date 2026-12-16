@@ -66,15 +66,15 @@ export function AdminAttendance() {
   return (
     <div className="grid grid-cols-1 gap-6">
       <PageHeader title="Rekap absensi" description="Pantau kehadiran harian, lihat foto verifikasi, dan lakukan koreksi."
-        actions={<Button variant="secondary" icon={<Download />} onClick={() => setExportOpen(true)}>Ekspor CSV</Button>} />
+        actions={<Button variant="secondary" icon={<Download />} onClick={() => setExportOpen(true)}>Ekspor rekap</Button>} />
 
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="flex items-center gap-1 rounded-lg border bg-card p-1 shadow-xs">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+        <div className="flex items-center justify-between gap-1 rounded-lg border bg-card p-1 shadow-xs sm:justify-start">
           <Button variant="ghost" size="icon-sm" aria-label="Hari sebelumnya" onClick={() => setDate(shift(date, -1))}><ChevronLeft /></Button>
-          <Input type="date" className="h-8 w-[9.5rem] border-0 shadow-none focus-visible:ring-0" value={date} max={todayLocal()} onChange={(e) => e.target.value && setDate(e.target.value)} aria-label="Pilih tanggal" />
+          <Input type="date" className="h-8 w-full max-w-[12rem] border-0 text-center shadow-none focus-visible:ring-0 sm:w-[9.5rem] sm:text-left" value={date} max={todayLocal()} onChange={(e) => e.target.value && setDate(e.target.value)} aria-label="Pilih tanggal" />
           <Button variant="ghost" size="icon-sm" aria-label="Hari berikutnya" disabled={date >= todayLocal()} onClick={() => setDate(shift(date, 1))}><ChevronRight /></Button>
         </div>
-        <span className="text-sm font-medium">{longDate(date)}</span>
+        <span className="text-center text-sm font-medium text-muted-foreground sm:text-left sm:text-foreground">{longDate(date)}</span>
       </div>
 
       <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0">
