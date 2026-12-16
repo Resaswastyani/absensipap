@@ -7,6 +7,7 @@ import { parseJson } from '@/lib/server/hris/core'
 export type SlipLine = { name: string; amount: number; benefit?: boolean }
 export type SlipData = {
   name: string; nik: string | null; department: string | null
+  jabatan?: string | null; branch?: string | null; company_address?: string | null; bank?: string | null; account_tail?: string | null
   period: string; kind: string; pay_date: string | null
   gross: number; pph21: number; thp: number
   details: { earnings?: SlipLine[]; deductions?: SlipLine[]; bpjs?: SlipLine[]; bpjs_company?: number; window?: { start: string; end: string } }
@@ -15,9 +16,12 @@ export type SlipData = {
 type Row = Omit<SlipData, 'details'> & { details: unknown; user_id: number; status: string }
 
 const SELECT = `SELECT i.user_id, u.name, COALESCE(JSON_UNQUOTE(JSON_EXTRACT(p.personal, '$.nip_altius')), u.nik) AS nik, d.name AS department,
+    jb.name AS jabatan, br.name AS branch, bk.name AS bank, RIGHT(REPLACE(p.bank_account, ' ', ''), 4) AS account_tail,
+    COALESCE((SELECT h.address FROM hr_branches h WHERE h.name LIKE '%PANDAWA%' AND h.address <> '' ORDER BY h.id LIMIT 1), br.address) AS company_address,
     r.period, r.kind, r.pay_date, r.status, i.gross, i.pph21, i.thp, i.details
   FROM payroll_items i JOIN payroll_runs r ON r.id = i.run_id JOIN users u ON u.id = i.user_id
-  LEFT JOIN departments d ON d.id = u.department_id LEFT JOIN employee_profiles p ON p.user_id = u.id`
+  LEFT JOIN departments d ON d.id = u.department_id LEFT JOIN employee_profiles p ON p.user_id = u.id
+  LEFT JOIN hr_lookups jb ON jb.id = p.jabatan_id LEFT JOIN hr_lookups bk ON bk.id = p.bank_id LEFT JOIN hr_branches br ON br.id = p.branch_id`
 
 /**
  * Ambil slip untuk diekspor/dicetak, dengan cek akses:
@@ -59,3 +63,24 @@ export function slipLines(d: SlipData) {
 export const SLIP_KIND: Record<string, string> = { gaji: 'Slip Gaji', thr: 'Slip THR', bonus: 'Slip Bonus' }
 export const monthLabel = (p: string) => { const [y, m] = p.split('-').map(Number); return new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString('id-ID', { month: 'long', year: 'numeric', timeZone: 'UTC' }) }
 export const dateLabel = (d: string) => { const [y, m, day] = d.slice(0, 10).split('-').map(Number); return new Date(Date.UTC(y, m - 1, day)).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }) }
+
+/** Angka → kata (Bahasa Indonesia), untuk "terbilang" pada slip. */
+export function terbilang(n: number): string {
+  const w = ['', 'satu', 'dua', 'tiga', 'empat', 'lima', 'enam', 'tujuh', 'delapan', 'sembilan', 'sepuluh', 'sebelas']
+  const f = (x: number): string => {
+    if (x < 12) return w[x]
+    if (x < 20) return `${f(x - 10)} belas`
+    if (x < 100) return `${f(Math.floor(x / 10))} puluh ${f(x % 10)}`
+    if (x < 200) return `seratus ${f(x - 100)}`
+    if (x < 1000) return `${f(Math.floor(x / 100))} ratus ${f(x % 100)}`
+    if (x < 2000) return `seribu ${f(x - 1000)}`
+    if (x < 1e6) return `${f(Math.floor(x / 1000))} ribu ${f(x % 1000)}`
+    if (x < 1e9) return `${f(Math.floor(x / 1e6))} juta ${f(x % 1e6)}`
+    if (x < 1e12) return `${f(Math.floor(x / 1e9))} miliar ${f(x % 1e9)}`
+    return `${f(Math.floor(x / 1e12))} triliun ${f(x % 1e12)}`
+  }
+  const v = Math.round(Math.abs(n))
+  const t = v === 0 ? 'nol' : f(v).replace(/\s+/g, ' ').trim()
+  const s = `${n < 0 ? 'minus ' : ''}${t} rupiah`
+  return s.charAt(0).toUpperCase() + s.slice(1)
+}

@@ -9,7 +9,7 @@ export function PrintBar({ title, count, fileTitle, disabled }: { title: string;
   useEffect(() => { document.title = fileTitle }, [fileTitle])
   const back = () => { if (window.history.length > 1) window.history.back(); else window.close() }
   return (
-    <div data-noprint className="sticky top-0 z-10 border-b border-white/10 bg-[#0d2231] text-white shadow-md print:hidden">
+    <div data-noprint className="sticky top-0 z-10 border-b border-black/20 bg-[#2b2f36] text-white shadow-md print:hidden">
       <div className="mx-auto flex max-w-[210mm] flex-wrap items-center gap-3 px-3 py-2.5 sm:px-0">
         <button onClick={back} className="grid size-9 place-items-center rounded-md hover:bg-white/10" aria-label="Kembali"><ArrowLeft className="size-5" /></button>
         <div className="min-w-0 flex-1">
@@ -17,7 +17,7 @@ export function PrintBar({ title, count, fileTitle, disabled }: { title: string;
           <p className="text-xs text-white/60">{count > 1 ? `${count} slip · satu halaman A4 per pegawai` : 'Pratinjau A4'}</p>
         </div>
         <button disabled={disabled} onClick={() => window.print()}
-          className="inline-flex h-9 items-center gap-2 rounded-md bg-[#1ea7dc] px-3.5 text-sm font-semibold text-[#04131b] hover:bg-[#3db6e6] disabled:opacity-50">
+          className="inline-flex h-9 items-center gap-2 rounded-md bg-white px-3.5 text-sm font-semibold text-[#111] hover:bg-[#e5e7eb] disabled:opacity-50">
           <FileDown className="size-4" /> Simpan PDF
         </button>
         <button disabled={disabled} onClick={() => window.print()}

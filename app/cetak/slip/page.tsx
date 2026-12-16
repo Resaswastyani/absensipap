@@ -3,70 +3,125 @@ import { headers } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { ApiError } from '@/lib/server/api'
 import { getCurrentUser } from '@/lib/server/auth'
-import { dateLabel, loadSlips, monthLabel, SLIP_KIND, slipLines, type SlipData } from '@/lib/server/hris/payslips'
+import { dateLabel, loadSlips, monthLabel, slipLines, terbilang, type SlipData } from '@/lib/server/hris/payslips'
 import { PrintBar } from './print-bar'
 
 export const metadata: Metadata = { title: 'Pratinjau slip gaji' }
 export const dynamic = 'force-dynamic'
 
-const rp = (n: number) => `Rp ${Math.round(Number(n)).toLocaleString('id-ID')}`
+const TITLE: Record<string, string> = { gaji: 'SLIP GAJI KARYAWAN', thr: 'SLIP TUNJANGAN HARI RAYA', bonus: 'SLIP BONUS KARYAWAN' }
+const amt = (n: number) => Math.round(Number(n)).toLocaleString('id-ID')
 
-function Sheet({ d }: { d: SlipData }) {
+function Sheet({ d, printedAt }: { d: SlipData; printedAt: string }) {
   const { earnings, deductions, totalDed, bpjsCompanyNote } = slipLines(d)
   const w = d.details?.window
-  const info: [string, string | null | undefined][] = [
-    ['Nama', d.name], ['NIP', d.nik], ['Divisi', d.department], ['Periode', monthLabel(d.period)],
-    ['Rentang absensi', w?.start && w?.end ? `${dateLabel(w.start)} – ${dateLabel(w.end)}` : null],
+  const docNo = `SG/${d.period.replace('-', '/')}/${d.nik ?? '-'}`
+  const left: [string, string | null | undefined][] = [['Nama', d.name], ['NIP', d.nik], ['Jabatan', d.jabatan], ['Divisi', d.department]]
+  const right: [string, string | null | undefined][] = [
+    ['Periode', monthLabel(d.period)],
+    ['Masa absensi', w?.start && w?.end ? `${dateLabel(w.start)} – ${dateLabel(w.end)}` : null],
     ['Tanggal bayar', d.pay_date ? dateLabel(d.pay_date) : null],
+    ['Rekening', d.bank || d.account_tail ? `${d.bank ?? ''}${d.account_tail ? ` ••••${d.account_tail}` : ''}`.trim() : null],
   ]
-  const Table = ({ title, tone, rows, total, totalLabel }: { title: string; tone: string; rows: { name: string; amount: number }[]; total: number; totalLabel: string }) => (
-    <section>
-      <div className="flex items-center justify-between rounded-t-md bg-[#0d2231] px-3 py-2 text-[11px] font-semibold tracking-wider text-white uppercase">
-        <span className="flex items-center gap-2"><span className="size-1.5 rounded-full" style={{ background: tone }} />{title}</span><span>Jumlah</span>
-      </div>
-      <table className="w-full text-[13px]">
-        <tbody>
-          {rows.length === 0 && <tr><td className="border-b border-[#e4e8ee] px-3 py-2 text-[#64707d]">Tidak ada</td><td className="border-b border-[#e4e8ee] px-3 py-2 text-right">{rp(0)}</td></tr>}
-          {rows.map((x, i) => <tr key={i}><td className="border-b border-[#e4e8ee] px-3 py-2">{x.name}</td><td className="border-b border-[#e4e8ee] px-3 py-2 text-right tabular-nums">{rp(x.amount)}</td></tr>)}
-          <tr className="font-semibold"><td className="border-t-2 border-[#0d2231] px-3 py-2">{totalLabel}</td><td className="border-t-2 border-[#0d2231] px-3 py-2 text-right tabular-nums">{rp(total)}</td></tr>
-        </tbody>
-      </table>
-    </section>
+  const n = Math.max(earnings.length, deductions.length, 1)
+  const Info = ({ rows }: { rows: typeof left }) => (
+    <table className="w-full text-[12.5px]"><tbody>
+      {rows.filter(([, v]) => v).map(([k, v]) => (
+        <tr key={k}><td className="w-[30mm] py-[3px] pr-2 align-top text-[#4b5563]">{k}</td><td className="w-3 py-[3px] align-top">:</td><td className="py-[3px] align-top font-medium">{v}</td></tr>
+      ))}
+    </tbody></table>
   )
+  const cell = 'border border-[#9ca3af] px-2.5 py-[5px]'
   return (
-    <article className="slip-sheet relative mx-auto flex w-full max-w-[210mm] flex-col gap-6 sm:min-h-[297mm] overflow-hidden bg-white p-6 text-[#111827] shadow-[0_8px_30px_rgba(13,34,49,0.12)] sm:p-[14mm] print:shadow-none">
-      <img src="/logo-mark.png" alt="" aria-hidden className="pointer-events-none absolute -right-16 -bottom-16 size-[90mm] -rotate-12 opacity-[0.04] select-none" />
-      <div className="relative flex items-start justify-between gap-4 border-b-2 border-[#0d2231] pb-4">
-        <div className="flex items-center gap-3">
-          <img src="/logo-mark.png" alt="Logo PAP" width={512} height={512} className="size-12" />
-          <div>
-            <p className="text-lg leading-tight font-bold text-[#0d2231]">PT Pandawa Amerta Packindo</p>
-            <p className="text-xs text-[#64707d]">Flexible Plastic Packaging Manufacture</p>
-          </div>
+    <article className="slip-sheet mx-auto flex w-full max-w-[210mm] flex-col bg-white px-5 py-6 text-[#111] shadow-[0_1px_3px_rgba(0,0,0,0.12),0_10px_30px_rgba(0,0,0,0.08)] sm:min-h-[297mm] sm:px-[16mm] sm:py-[14mm] print:shadow-none">
+      {/* Kop surat */}
+      <div className="flex items-center gap-4 border-b-[3px] border-double border-[#111] pb-3">
+        <img src="/logo-mark.png" alt="Logo PT Pandawa Amerta Packindo" width={512} height={512} className="size-[16mm] shrink-0" />
+        <div className="min-w-0 flex-1">
+          <p className="text-[17px] leading-tight font-bold tracking-wide">PT PANDAWA AMERTA PACKINDO</p>
+          <p className="text-[11.5px] text-[#374151] italic">Flexible Plastic Packaging Manufacture</p>
+          {d.company_address && <p className="mt-0.5 text-[10.5px] leading-snug text-[#4b5563]">{d.company_address}</p>}
         </div>
-        <span className="rounded border border-[#d9dee5] px-2 py-1 text-[10px] font-semibold tracking-widest text-[#64707d]">RAHASIA</span>
       </div>
-      <div className="relative">
-        <p className="text-[11px] font-semibold tracking-widest text-[#0a85b8] uppercase">{SLIP_KIND[d.kind] ?? 'Slip Gaji'}</p>
-        <h1 className="text-2xl font-bold tracking-tight">{monthLabel(d.period)}</h1>
+
+      {/* Judul */}
+      <div className="mt-5 flex items-end justify-between gap-4">
+        <div>
+          <h1 className="text-[15px] font-bold tracking-[0.14em]">{TITLE[d.kind] ?? TITLE.gaji}</h1>
+          <p className="text-[12px] text-[#374151]">Periode {monthLabel(d.period)}</p>
+        </div>
+        <div className="text-right text-[11px] text-[#4b5563]">
+          <p>No. {docNo}</p>
+          <p className="font-semibold tracking-[0.2em] text-[#111]">RAHASIA</p>
+        </div>
       </div>
-      <dl className="relative grid grid-cols-1 gap-x-8 gap-y-2.5 rounded-md bg-[#f5f7fa] p-4 text-[13px] sm:grid-cols-2">
-        {info.filter(([, v]) => v).map(([k, v]) => (
-          <div key={k} className="flex justify-between gap-3 sm:block"><dt className="text-[11px] text-[#64707d]">{k}</dt><dd className="font-medium">{v}</dd></div>
-        ))}
-      </dl>
-      <div className="relative grid gap-5 sm:grid-cols-2 print:grid-cols-2">
-        <Table title="Pendapatan" tone="#22b469" rows={earnings} total={Number(d.gross)} totalLabel="Total pendapatan" />
-        <Table title="Potongan" tone="#ef4444" rows={deductions} total={totalDed} totalLabel="Total potongan" />
+
+      {/* Data karyawan */}
+      <div className="mt-4 grid grid-cols-1 gap-x-8 border-y border-[#9ca3af] py-2.5 sm:grid-cols-2 print:grid-cols-2">
+        <Info rows={left} />
+        <Info rows={right} />
       </div>
-      <div className="relative flex items-center justify-between gap-4 rounded-md bg-[#e6f3fa] px-4 py-3.5">
-        <span className="text-sm font-semibold">Gaji diterima (THP)</span>
-        <span className="text-2xl font-bold text-[#0a85b8] tabular-nums">{rp(d.thp)}</span>
+
+      {/* Rincian */}
+      <div className="mt-5 overflow-x-auto">
+        <table className="w-full min-w-[150mm] border-collapse text-[12.5px] print:min-w-0">
+          <thead>
+            <tr className="bg-[#f3f4f6] text-left text-[11.5px] font-semibold">
+              <th className={cell}>PENDAPATAN</th><th className={`${cell} w-[32mm] text-right`}>JUMLAH (Rp)</th>
+              <th className={cell}>POTONGAN</th><th className={`${cell} w-[32mm] text-right`}>JUMLAH (Rp)</th>
+            </tr>
+          </thead>
+          <tbody className="tabular-nums">
+            {Array.from({ length: n }).map((_, i) => (
+              <tr key={i}>
+                <td className={`${cell} border-y-0`}>{earnings[i]?.name ?? ''}</td>
+                <td className={`${cell} border-y-0 text-right`}>{earnings[i] ? amt(earnings[i].amount) : ''}</td>
+                <td className={`${cell} border-y-0`}>{deductions[i]?.name ?? (i === 0 && !deductions.length ? <span className="text-[#6b7280]">—</span> : '')}</td>
+                <td className={`${cell} border-y-0 text-right`}>{deductions[i] ? amt(deductions[i].amount) : ''}</td>
+              </tr>
+            ))}
+            <tr className="font-semibold">
+              <td className={cell}>Total Pendapatan</td><td className={`${cell} text-right`}>{amt(d.gross)}</td>
+              <td className={cell}>Total Potongan</td><td className={`${cell} text-right`}>{amt(totalDed)}</td>
+            </tr>
+          </tbody>
+        </table>
       </div>
-      <footer className="relative mt-auto grid gap-1 border-t border-[#e4e8ee] pt-3 text-[11px] text-[#64707d]">
-        {bpjsCompanyNote > 0 && <p>Iuran BPJS ditanggung perusahaan: {rp(bpjsCompanyNote)} (tidak mengurangi gaji).</p>}
-        <p>Dokumen ini dibuat otomatis oleh PAP People dan bersifat rahasia. Tidak memerlukan tanda tangan.</p>
-      </footer>
+
+      {/* Gaji bersih */}
+      <div className="mt-4 border border-[#111]">
+        <div className="flex items-center justify-between gap-4 bg-[#f3f4f6] px-3 py-2.5">
+          <span className="text-[12.5px] font-bold tracking-wide">PENERIMAAN BERSIH (TAKE HOME PAY)</span>
+          <span className="text-[16px] font-bold tabular-nums">Rp {amt(d.thp)}</span>
+        </div>
+        <p className="border-t border-[#9ca3af] px-3 py-2 text-[12px] italic"><span className="text-[#4b5563] not-italic">Terbilang: </span>{terbilang(Number(d.thp))}</p>
+      </div>
+
+      {bpjsCompanyNote > 0 && (
+        <p className="mt-2 text-[11px] text-[#4b5563]">Catatan: iuran BPJS bagian perusahaan sebesar Rp {amt(bpjsCompanyNote)} ditanggung perusahaan dan tidak mengurangi gaji.</p>
+      )}
+
+      {/* Tanda tangan */}
+      <div className="mt-10 grid grid-cols-2 gap-10 text-center text-[12px] break-inside-avoid">
+        <div>
+          <p>&nbsp;</p>
+          <p>Diterima oleh,</p>
+          <div className="h-[18mm]" />
+          <p className="mx-auto w-fit min-w-[45mm] border-t border-[#111] pt-1 font-semibold">{d.name}</p>
+          <p className="text-[11px] text-[#4b5563]">Karyawan</p>
+        </div>
+        <div>
+          <p>{d.pay_date ? dateLabel(d.pay_date) : monthLabel(d.period)}</p>
+          <p>Dibuat oleh,</p>
+          <div className="h-[18mm]" />
+          <p className="mx-auto w-fit min-w-[45mm] border-t border-[#111] pt-1 font-semibold">&nbsp;</p>
+          <p className="text-[11px] text-[#4b5563]">HRD PT Pandawa Amerta Packindo</p>
+        </div>
+      </div>
+
+      <p className="mt-auto pt-8 text-[9.5px] leading-snug text-[#6b7280]">
+        Dokumen ini bersifat rahasia dan hanya diperuntukkan bagi karyawan yang bersangkutan. Dicetak dari PAP People pada {printedAt}.
+      </p>
     </article>
   )
 }
@@ -88,26 +143,27 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ i
   }
   const first = slips[0]
   const fileTitle = first ? `slip-${first.kind}-${first.period}${slips.length === 1 ? `-${first.nik ?? ''}` : '-semua'}` : 'slip-gaji'
+  const printedAt = new Date().toLocaleString('id-ID', { timeZone: 'Asia/Jakarta', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }) + ' WIB'
 
   return (
-    <div className="slip-print min-h-dvh bg-[#e5e9ee] pb-10 print:bg-white print:p-0">
+    <div className="slip-print min-h-dvh bg-[#d9dde3] pb-10 print:bg-white print:p-0">
       {/* Gaya cetak: A4, tanpa margin browser, satu slip per halaman */}
       <style>{`
         @page { size: A4; margin: 0; }
         .slip-print, .slip-print * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
         @media print {
           html, body { background: #fff !important; }
-          .slip-sheet { max-width: none !important; width: 210mm !important; min-height: 297mm; padding: 14mm !important; break-after: page; }
+          .slip-sheet { max-width: none !important; width: 210mm !important; min-height: 297mm; padding: 14mm 16mm !important; break-after: page; }
           .slip-sheet:last-child { break-after: auto; }
           .slip-list { gap: 0 !important; padding: 0 !important; }
         }
       `}</style>
-      <PrintBar count={slips.length} title={first ? `${SLIP_KIND[first.kind] ?? 'Slip Gaji'} · ${monthLabel(first.period)}${slips.length === 1 ? ` · ${first.name}` : ''}` : 'Slip gaji'} fileTitle={fileTitle} disabled={!slips.length} />
+      <PrintBar count={slips.length} title={first ? `${first.kind === 'thr' ? 'Slip THR' : first.kind === 'bonus' ? 'Slip bonus' : 'Slip gaji'} · ${monthLabel(first.period)}${slips.length === 1 ? ` · ${first.name}` : ''}` : 'Slip gaji'} fileTitle={fileTitle} disabled={!slips.length} />
       {error ? (
-        <div className="mx-auto mt-10 max-w-md rounded-lg bg-white p-6 text-center text-sm text-[#111827] shadow">{error}</div>
+        <div className="mx-auto mt-10 max-w-md bg-white p-6 text-center text-sm text-[#111] shadow">{error}</div>
       ) : (
         <div className="slip-list mx-auto grid gap-6 px-3 pt-6 sm:px-6">
-          {slips.map((d, i) => <Sheet key={i} d={d} />)}
+          {slips.map((d, i) => <Sheet key={i} d={d} printedAt={printedAt} />)}
         </div>
       )}
     </div>
