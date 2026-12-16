@@ -11,6 +11,9 @@ import { Input, NativeSelect, Textarea } from '../ui/input'
 import { DL, ReqStatus, rupiah, thisMonth, Toolbar, TypeIcon, typeLabel, useUrlState } from './ui'
 import { optionsFor, useMeta } from './use-meta'
 import { Paged } from '../pager'
+import { STATUS_LABEL as STL } from '@/lib/format'
+import { RowActions } from '../row-actions'
+const stLabel = (v: unknown) => (v == null || v === '' ? null : (STL[String(v)] ?? String(v).charAt(0).toUpperCase() + String(v).slice(1)))
 
 export type ReqRow = {
   id: number; request_no: string; type: string; user_id: number; user_name: string; nik: string; department: string | null
@@ -304,7 +307,7 @@ export function RequestDetailDialog({ id, onClose, onChanged, me, isAdmin }: { i
 /* ------------------------------------------------------------------ */
 function RequestTable({ rows, onOpen, showUser }: { rows: ReqRow[]; onOpen: (id: number) => void; showUser: boolean }) {
   return (
-    <Paged items={rows}>{(pageRows) => (
+    <Paged items={rows} placeholder="Cari no. pengajuan, nama, ringkasan…" filters={[{ label: 'Jenis', get: (r) => typeLabel(r.type) }, { label: 'Status', get: (r) => stLabel(r.status) }, ...(showUser ? [{ label: 'Divisi', get: (r: ReqRow) => r.department }] : [])]}>{(pageRows) => (
       <table className="rtable">
         <thead>
           <tr>
@@ -337,7 +340,7 @@ function RequestTable({ rows, onOpen, showUser }: { rows: ReqRow[]; onOpen: (id:
                   {r.status === 'menunggu' && r.total_steps > 1 && <span className="text-[11px] text-muted-foreground">Tahap {r.current_step}/{r.total_steps}{r.waiting_for ? ` · ${r.waiting_for}` : ''}</span>}
                 </span>
               </td>
-              <td data-desktop><ChevronRight className="size-4 text-muted-foreground" /></td>
+              <td data-label="Aksi"><RowActions onView={() => onOpen(r.id)} /></td>
             </tr>
           ))}
         </tbody>

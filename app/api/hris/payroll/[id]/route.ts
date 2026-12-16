@@ -3,6 +3,7 @@ import { ApiError, audit, ok, parseBody, parseId, route } from '@/lib/server/api
 import { execute, query, queryOne } from '@/lib/server/db'
 import { parseJson } from '@/lib/server/hris/core'
 import { setRunStatus } from '@/lib/server/hris/payroll'
+import { softDelete } from '@/lib/server/trash'
 
 type P = { id: string }
 
@@ -36,8 +37,8 @@ export const PATCH = route<P>({ menu: 'payroll' }, async ({ req, user, ip, param
 
 export const DELETE = route<P>({ menu: 'payroll' }, async ({ user, ip, params }) => {
   const id = parseId(params.id)
-  const r = await execute("DELETE FROM payroll_runs WHERE id = ? AND status = 'draft'", [id])
-  if (!r.affectedRows) throw new ApiError(409, 'Hanya payroll draft yang dapat dihapus.')
+  const run = await queryOne<{ period: string; kind: string }>('SELECT period, kind FROM payroll_runs WHERE id = ?', [id])
+  if (!run || !(await softDelete({ table: 'payroll_runs', id, kind: 'Payroll', label: `${run.kind.toUpperCase()} ${run.period}`, userId: user.id, where: "status = 'draft'" }))) throw new ApiError(409, 'Hanya payroll draft yang dapat dihapus.')
   await audit(user.id, 'hris_payroll_delete', 'payroll_run', id, null, ip)
   return ok({ id })
 })

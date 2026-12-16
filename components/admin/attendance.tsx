@@ -103,7 +103,7 @@ export function AdminAttendance() {
         {!filtered ? <div className="p-5"><Skeleton rows={6} /></div> : filtered.length === 0 ? (
           <EmptyState title="Tidak ada data" description="Tidak ada karyawan yang cocok dengan filter." />
         ) : (
-          <Paged items={filtered}>{(pageRows) => (
+          <Paged items={filtered} search={false} filters={[{ label: 'Shift', get: (r) => r.shift_name }, { label: 'Lokasi', get: (r) => r.location_name }]}>{(pageRows) => (
             <div className="w-full overflow-x-auto">
               <table className="rtable">
                 <thead><tr><th>Karyawan</th><th>Divisi</th><th>Masuk</th><th>Pulang</th><th data-wide>Durasi</th><th>Status</th><th data-wide>Lokasi</th><th className="text-right">Aksi</th></tr></thead>

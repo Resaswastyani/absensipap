@@ -8,6 +8,7 @@ import { cn } from '@/lib/utils'
 import { Alert, Avatar, Badge, Button, Card, ConfirmDialog, EmptyState, Field, Modal, PageHeader, Skeleton, useToast } from '../kit'
 import { Input, Textarea } from '../ui/input'
 import { useMeta } from './use-meta'
+import { RowActions } from '../row-actions'
 
 type Role = { id: number; name: string; description: string | null; menus: string[]; users: { id: number; name: string; nik: string }[] }
 type Form = { name: string; description: string; menus: string[]; user_ids: number[] }
@@ -47,10 +48,7 @@ export function RolesPage() {
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           {rows.map((r) => (
             <Card key={r.id} title={r.name} description={r.description ?? undefined}
-              actions={<div className="flex gap-1">
-                <Button variant="ghost" size="icon-sm" aria-label={`Ubah ${r.name}`} onClick={() => setEditing(r)}><Pencil /></Button>
-                <Button variant="ghost" size="icon-sm" aria-label={`Hapus ${r.name}`} onClick={() => setDel(r)}><Trash2 /></Button>
-              </div>}>
+              actions={<RowActions compact onEdit={() => setEditing(r)} onDelete={() => setDel(r)} />}>
               <div className="grid gap-4">
                 <div>
                   <p className="mb-2 text-xs font-medium text-muted-foreground">Menu ({r.menus.length})</p>
@@ -73,7 +71,7 @@ export function RolesPage() {
       )}
       <RoleEditor role={editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); load() }} />
       <ConfirmDialog open={del !== null} title="Hapus role?" loading={busy} onConfirm={remove} onClose={() => setDel(null)}
-        message={<>Role <b>{del?.name}</b> dihapus dan {del?.users.length ?? 0} pegawai pemegangnya kembali hanya melihat menu Saya.</>} />
+        message={<>Role <b>{del?.name}</b> dihapus dan {del?.users.length ?? 0} pegawai pemegangnya kembali hanya melihat menu Saya. Bisa dipulihkan dari Tempat Sampah.</>} />
     </div>
   )
 }

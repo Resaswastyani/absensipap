@@ -1,13 +1,13 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
-import { MoreHorizontal, Pencil, Plus, Search, Trash2 } from 'lucide-react'
+import { Pencil, Plus, Trash2 } from 'lucide-react'
 import { api, errorMessage } from '@/lib/client'
 import { Alert, Button, Card, ConfirmDialog, EmptyState, Field, Modal, Skeleton, useToast } from '../kit'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../ui/dropdown-menu'
 import { Input, NativeSelect, Textarea } from '../ui/input'
 import { Switch } from '../ui/misc'
-import { Toolbar } from './ui'
+import { DL } from './ui'
+import { RowActions } from '../row-actions'
 import { optionsFor, useMeta } from './use-meta'
 import { Paged } from '../pager'
 
@@ -48,7 +48,6 @@ export function CrudTable<T extends Row>({
   const { meta, reload: reloadMeta } = useMeta()
   const [rows, setRows] = useState<T[] | null>(null)
   const [error, setError] = useState('')
-  const [q, setQ] = useState('')
   const [editing, setEditing] = useState<T | 'new' | null>(null)
   const [values, setValues] = useState<Record<string, string | boolean>>({})
   const [formError, setFormError] = useState('')
@@ -104,34 +103,39 @@ export function CrudTable<T extends Row>({
     }
   }
 
-  const shown = useMemo(() => {
-    if (!rows || !q || !searchKeys?.length) return rows
-    const s = q.toLowerCase()
-    return rows.filter((r) => searchKeys.some((k) => String(r[k] ?? '').toLowerCase().includes(s)))
-  }, [rows, q, searchKeys])
+  const [view, setView] = useState<T | null>(null)
+  const shown = rows
+  // Teks dari kolom yang terlihat (render → teks) atau searchKeys
+  const labelOf = useCallback((f: CrudField, raw: unknown): string | null => {
+    if (raw == null || raw === '') return null
+    if (f.type === 'switch') return raw && raw !== 0 && raw !== '0' ? 'Ya' : 'Tidak'
+    if (f.type === 'select') {
+      const opts = f.options ?? optionsFor(meta, f.source ?? '').map((o) => ({ value: String(o.id), label: o.name }))
+      return opts.find((o) => o.value === String(raw))?.label ?? String(raw)
+    }
+    if (f.type === 'money') return `Rp ${Math.round(Number(raw)).toLocaleString('id-ID')}`
+    return String(raw)
+  }, [meta])
+  const autoFilters = useMemo(() => fields.filter((f) => (f.type === 'select' || f.type === 'switch') && !(fixed && f.name in fixed)).slice(0, 3)
+    .map((f) => ({ label: f.label, get: (r: T) => labelOf(f, r[f.name]) })), [fields, fixed, labelOf])
+  const searchText = useCallback((r: T) => [
+    ...(searchKeys ?? []).map((k) => String(r[k] ?? '')),
+    ...fields.map((f) => labelOf(f, r[f.name]) ?? ''),
+  ].join(' '), [searchKeys, fields, labelOf])
 
   return (
     <Card flush title={title} description={description}
       actions={!readOnly ? <Button size="sm" icon={<Plus />} onClick={() => openForm('new')}>{addLabel}</Button> : undefined}>
-      {searchKeys?.length ? (
-        <Toolbar>
-          <div className="relative sm:w-72">
-            <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-            <Input className="pl-9" placeholder="Cari…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Cari" />
-          </div>
-          {rows && <span className="text-sm text-muted-foreground sm:ml-auto">{shown?.length ?? 0} data</span>}
-        </Toolbar>
-      ) : null}
       {error && <div className="p-4"><Alert tone="danger">{error}</Alert></div>}
       {!shown ? <div className="p-5"><Skeleton rows={5} /></div> : shown.length === 0 ? (
         <EmptyState title={emptyText ?? 'Belum ada data'} description={!readOnly ? `Klik "${addLabel}" untuk menambahkan.` : undefined} />
       ) : (
-        <Paged items={shown}>{(pageRows) => (
+        <Paged items={shown} search={searchText} filters={autoFilters}>{(pageRows) => (
           <table className="rtable">
             <thead>
               <tr>
                 {columns.map((c) => <th key={c.key} data-wide={c.wide || undefined} className={c.className}>{c.label}</th>)}
-                {!readOnly && <th className="w-0"><span className="sr-only">Aksi</span></th>}
+                <th className="w-0"><span className="sr-only">Aksi</span></th>
               </tr>
             </thead>
             <tbody>
@@ -142,22 +146,10 @@ export function CrudTable<T extends Row>({
                       {c.render ? c.render(r) : (r[c.key] as ReactNode) ?? '—'}
                     </td>
                   ))}
-                  {!readOnly && (
-                    <td data-label="Aksi">
-                      <div className="flex items-center justify-end gap-1">
-                        {rowActions?.(r, load)}
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" size="icon-sm" aria-label="Aksi"><MoreHorizontal /></Button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end">
-                            <DropdownMenuItem onSelect={() => openForm(r)}><Pencil /> Ubah</DropdownMenuItem>
-                            <DropdownMenuItem variant="destructive" onSelect={() => setDel(r)}><Trash2 /> Hapus</DropdownMenuItem>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
-                      </div>
-                    </td>
-                  )}
+                  <td data-label="Aksi">
+                    <RowActions extra={rowActions?.(r, load)} onView={() => setView(r)}
+                      onEdit={readOnly ? undefined : () => openForm(r)} onDelete={readOnly ? undefined : () => setDel(r)} />
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -176,7 +168,15 @@ export function CrudTable<T extends Row>({
           ))}
         </form>
       </Modal>
-      <ConfirmDialog open={del !== null} title="Hapus data?" message="Data yang dihapus tidak dapat dikembalikan. Jika masih dipakai, nonaktifkan saja." confirmLabel="Hapus" loading={busy} onConfirm={remove} onClose={() => setDel(null)} />
+      <Modal open={view !== null} onClose={() => setView(null)} title="Detail data" size={fields.length > 5 ? 'lg' : 'md'}
+        footer={<>
+          <Button variant="secondary" onClick={() => setView(null)}>Tutup</Button>
+          {!readOnly && view && <Button variant="secondary" icon={<Trash2 />} className="text-destructive" onClick={() => { setDel(view); setView(null) }}>Hapus</Button>}
+          {!readOnly && view && <Button icon={<Pencil />} onClick={() => { openForm(view); setView(null) }}>Ubah</Button>}
+        </>}>
+        {view && <DL items={fields.map((f) => [f.label, labelOf(f, view[f.name])] as [string, ReactNode])} />}
+      </Modal>
+      <ConfirmDialog open={del !== null} title="Hapus data?" message="Data akan dipindahkan ke Tempat Sampah dan masih bisa dipulihkan oleh admin." confirmLabel="Hapus" loading={busy} onConfirm={remove} onClose={() => setDel(null)} />
     </Card>
   )
 }

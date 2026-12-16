@@ -13,6 +13,7 @@ import { Switch } from '../ui/misc'
 import { DL, ReqStatus, rupiah, Toolbar } from './ui'
 import { optionsFor, useMeta, type Opt } from './use-meta'
 import { Paged } from '../pager'
+import { RowActions } from '../row-actions'
 
 type Emp = {
   id: number; nik: string; name: string; email: string | null; phone: string | null; is_active: number; hris_only?: number; position: string | null; department: string | null
@@ -79,7 +80,7 @@ export function EmployeeDirectory() {
         </Toolbar>
         {error && <div className="p-4"><Alert tone="danger">{error}</Alert></div>}
         {!rows ? <div className="p-5"><Skeleton rows={8} /></div> : rows.length === 0 ? <EmptyState title="Tidak ada pegawai" /> : (
-          <Paged items={rows}>{(pageRows) => (
+          <Paged items={rows} search={false} filters={[{ label: 'Status kerja', get: (r) => r.status_kerja }, { label: 'Jabatan', get: (r) => r.jabatan ?? r.position }]}>{(pageRows) => (
             <table className="rtable">
               <thead><tr><th>Pegawai</th><th>Jabatan</th><th data-wide>Kantor</th><th>Status kerja</th><th data-wide>Masa kerja</th><th data-wide>Atasan</th><th className="w-0" /></tr></thead>
               <tbody>
@@ -102,7 +103,7 @@ export function EmployeeDirectory() {
                     </td>
                     <td data-label="Masa kerja" data-wide>{tenure(r.join_date) ?? '—'}</td>
                     <td data-label="Atasan" data-wide>{r.atasan ?? '—'}</td>
-                    <td data-desktop><ChevronRight className="size-4 text-muted-foreground" /></td>
+                    <td data-label="Aksi"><RowActions onView={() => { window.location.href = `/hris/pegawai/${r.id}` }} onEdit={() => { window.location.href = `/hris/pegawai/${r.id}?ubah=1` }} /></td>
                   </tr>
                 ))}
               </tbody>
@@ -176,6 +177,8 @@ export function EmployeeProfile({ id, isAdmin, self = false }: { id: number | 'm
   const [error, setError] = useState('')
   const [tab, setTab] = useState<'ringkas' | 'pekerjaan' | 'pribadi' | 'payroll'>('ringkas')
   const [editing, setEditing] = useState(false)
+  // Dibuka dari tombol "Ubah" di daftar pegawai: langsung ke formulir
+  useEffect(() => { if (isAdmin && !self && new URLSearchParams(window.location.search).get('ubah') === '1') setEditing(true) }, [isAdmin, self])
   const load = useCallback(() => api<ProfileData>(`/api/hris/employees/${id}`).then(setD).catch((e) => setError(errorMessage(e))), [id])
   useEffect(() => { load() }, [load])
 

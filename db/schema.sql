@@ -134,3 +134,28 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS can_attend TINYINT(1) NOT NULL DEFAUL
 
 -- Shift default untuk karyawan tanpa shift khusus.
 ALTER TABLE shifts ADD COLUMN IF NOT EXISTS is_default TINYINT(1) NOT NULL DEFAULT 0;
+
+-- Log aktivitas: metode, jalur, dan perangkat
+ALTER TABLE audit_logs ADD COLUMN IF NOT EXISTS method VARCHAR(8) NULL;
+ALTER TABLE audit_logs ADD COLUMN IF NOT EXISTS path VARCHAR(200) NULL;
+ALTER TABLE audit_logs ADD COLUMN IF NOT EXISTS user_agent VARCHAR(400) NULL;
+ALTER TABLE audit_logs ADD COLUMN IF NOT EXISTS device_type VARCHAR(10) NULL;
+ALTER TABLE audit_logs ADD COLUMN IF NOT EXISTS device VARCHAR(120) NULL;
+ALTER TABLE audit_logs ADD COLUMN IF NOT EXISTS os VARCHAR(60) NULL;
+ALTER TABLE audit_logs ADD COLUMN IF NOT EXISTS browser VARCHAR(60) NULL;
+ALTER TABLE audit_logs ADD INDEX IF NOT EXISTS idx_audit_action (action, created_at);
+
+-- Tempat sampah (soft delete + pulihkan)
+CREATE TABLE IF NOT EXISTS trash_bin (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  entity_table VARCHAR(64) NOT NULL,
+  entity_id BIGINT NOT NULL,
+  kind VARCHAR(60) NOT NULL,
+  label VARCHAR(200) NULL,
+  data LONGTEXT NOT NULL,
+  row_count INT NOT NULL DEFAULT 1,
+  deleted_by INT UNSIGNED NULL,
+  deleted_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_trash_deleted (deleted_at),
+  INDEX idx_trash_entity (entity_table, entity_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

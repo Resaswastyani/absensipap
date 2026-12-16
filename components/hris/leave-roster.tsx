@@ -82,7 +82,7 @@ export function LeavePage({ isAdmin }: { isAdmin: boolean }) {
             {rows && <span className="text-sm text-muted-foreground sm:ml-auto">Total sisa {rows.reduce((t, r) => t + r.remaining, 0)} hari · {rows.length} pegawai</span>}
           </Toolbar>
           {!rows ? <div className="p-5"><Skeleton rows={8} /></div> : shown.length === 0 ? <EmptyState title="Tidak ada data" /> : (
-            <Paged items={shown}>{(pageRows) => (
+            <Paged items={shown} search={false} filters={[{ label: 'Divisi', get: (r) => r.department }]}>{(pageRows) => (
               <table className="rtable">
                 <thead><tr><th>Pegawai</th><th data-wide>Bergabung</th><th>Hak</th><th>Penyesuaian</th><th>Terpakai</th><th>Sisa</th><th className="w-0" /></tr></thead>
                 <tbody>

@@ -44,6 +44,8 @@ export const POST = publicRoute(async (req) => {
 
   if (!user || !valid || !user.is_active || user.hris_only) {
     await execute('INSERT INTO login_attempts (identifier, ip, success) VALUES (?, ?, 0)', [id, ip])
+    // Login gagal: dicatat tanpa email/kata sandi; terkait akun hanya bila akunnya ada
+    await audit(user?.id ?? null, 'login_failed', 'user', user?.id ?? null, null, ip)
     throw new ApiError(401, user && valid && (!user.is_active || user.hris_only) ? 'Akun Anda dinonaktifkan. Hubungi HR.' : 'Email atau kata sandi salah.')
   }
 

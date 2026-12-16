@@ -12,6 +12,9 @@ import { CrudTable } from './crud'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '../ui/dropdown-menu'
 import { periodLabel, ReqStatus, rupiah, thisMonth, useUrlState } from './ui'
 import { Paged } from '../pager'
+import { STATUS_LABEL as STL } from '@/lib/format'
+import { ActionButton, RowActions } from '../row-actions'
+const stLabel = (v: unknown) => (v == null || v === '' ? null : (STL[String(v)] ?? String(v).charAt(0).toUpperCase() + String(v).slice(1)))
 
 type Totals = { pegawai: number; gross: number; potongan: number; bpjs_pegawai: number; bpjs_perusahaan: number; pph21: number; thp: number }
 type Run = { id: number; period: string; kind: 'gaji' | 'thr' | 'bonus'; status: string; pay_date: string | null; totals: Totals | null; created_at: string; updated_at: string; created_by_name: string | null }
@@ -70,7 +73,7 @@ export function PayrollPage() {
       {tab === 'proses' && (
         <Card flush>
           {!shown ? <div className="p-5"><Skeleton rows={5} /></div> : shown.length === 0 ? <EmptyState icon={<Calculator />} title="Belum ada payroll" description="Lengkapi gaji pokok pegawai di menu Pegawai → Payroll, lalu klik Proses payroll." /> : (
-            <Paged items={shown}>{(pageRows) => (
+            <Paged items={shown} filters={[{ label: 'Jenis', get: (r) => r.kind.toUpperCase() }, { label: 'Status', get: (r) => stLabel(r.status) }, { label: 'Tahun', get: (r) => r.period.slice(0, 4) }]}>{(pageRows) => (
               <table className="rtable">
                 <thead><tr><th>Periode</th><th>Pegawai</th><th>Total THP</th><th data-wide>Diperbarui</th><th>Status</th><th className="w-0" /></tr></thead>
                 <tbody>
@@ -81,7 +84,7 @@ export function PayrollPage() {
                       <td data-label="Total THP" className="money font-medium">{rupiah(r.totals?.thp ?? 0)}</td>
                       <td data-label="Diperbarui" data-wide>{dateTime(r.updated_at)}</td>
                       <td data-label="Status"><ReqStatus status={r.status} /></td>
-                      <td data-desktop><ChevronRight className="size-4 text-muted-foreground" /></td>
+                      <td data-label="Aksi"><RowActions onView={() => { window.location.href = `/hris/payroll/${r.id}` }} /></td>
                     </tr>
                   ))}
                 </tbody>
@@ -227,7 +230,7 @@ export function PayrollRunPage({ id }: { id: number }) {
       )}
       <Card flush>
         {d.items.length === 0 ? <EmptyState title="Tidak ada pegawai dihitung" description="Pastikan struktur gaji pegawai sudah diisi dan ditandai ikut payroll bulanan." /> : (
-          <Paged items={d.items}>{(pageRows) => (
+          <Paged items={d.items} placeholder="Cari nama atau NIP…" filters={[{ label: 'Divisi', get: (r) => r.department }]}>{(pageRows) => (
             <table className="rtable">
               <thead><tr><th data-wide>NIP</th><th>Nama</th><th className="text-right">Gaji Bruto</th><th className="text-right">Potongan</th><th className="text-right">PPh21</th><th className="text-right">Gaji Diterima</th><th className="w-0" /></tr></thead>
               <tbody>
@@ -239,7 +242,7 @@ export function PayrollRunPage({ id }: { id: number }) {
                     <td data-label="Potongan" className="money md:text-right">{rupiah(Number(i.deductions) + Number(i.bpjs_employee))}</td>
                     <td data-label="PPh21" className="money md:text-right">{rupiah(i.pph21)}</td>
                     <td data-label="Gaji Diterima" className={cn('money font-semibold md:text-right', Number(i.thp) < 0 && 'text-destructive')}>{rupiah(i.thp)}</td>
-                    <td data-desktop><ChevronRight className="size-4 text-muted-foreground" /></td>
+                    <td data-label="Aksi"><RowActions onView={() => setSlip(i)} extra={<ActionButton icon={<FileText />} label="Slip PDF" onClick={() => window.open(`/cetak/slip?item=${i.id}`, '_blank')} />} /></td>
                   </tr>
                 ))}
               </tbody>
@@ -261,7 +264,7 @@ export function PayrollRunPage({ id }: { id: number }) {
           final: 'Slip gaji akan terlihat oleh pegawai dan cicilan pinjaman periode ini dicatat terbayar.',
           terkunci: 'Periode terkunci tidak dapat diubah atau dihitung ulang lagi.',
           draft: 'Slip gaji disembunyikan kembali dan pencatatan cicilan pinjaman dibatalkan.',
-          hapus: 'Semua hasil hitung periode ini akan dihapus.',
+          hapus: 'Payroll draft ini dipindahkan ke Tempat Sampah dan bisa dipulihkan oleh admin.',
         }[confirm ?? 'final']}
         confirmLabel={{ final: 'Finalkan', terkunci: 'Kunci', draft: 'Kembalikan', hapus: 'Hapus' }[confirm ?? 'final']}
         loading={busy} onConfirm={doConfirm} onClose={() => setConfirm(null)} />

@@ -1,7 +1,7 @@
 'use client'
 
-import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Search, SearchX, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 export const PAGE_SIZES = [10, 25, 50, 100] as const
@@ -92,11 +92,80 @@ export function Pager<T>({ p, className, label = 'data' }: { p: Paged<T>; classN
   )
 }
 
+export type PagedFilter<T> = { label: string; get: (row: T) => string | number | null | undefined; all?: string }
+
+/** Teks pencarian bawaan: semua nilai teks/angka di baris (bertingkat satu level). */
+function rowText(row: unknown): string {
+  if (row == null) return ''
+  if (typeof row !== 'object') return String(row)
+  return Object.values(row as Record<string, unknown>).map((v) => (v == null || typeof v === 'object' ? '' : String(v))).join(' ')
+}
+
 /**
- * Pembungkus tabel ber-halaman: `<Paged items={rows}>{(page) => <table>…page.map(…)…</table>}</Paged>`.
- * Status halaman disimpan di sini, jadi tabel tidak perlu hook sendiri.
+ * Pembungkus tabel: pencarian + filter + halaman.
+ * `<Paged items={rows} filters={[{ label: 'Status', get: (r) => r.status }]}>{(page) => <table>…</table>}</Paged>`
+ * - search: true (bawaan) = cari di semua kolom; fungsi = teks yang dicari; false = tanpa kotak cari (halaman punya pencarian sendiri).
+ * - filters: pilihan filter dibentuk otomatis dari nilai unik di data.
  */
-export function Paged<T>({ items, size, resetKey, label, children }: { items: readonly T[]; size?: number; resetKey?: unknown; label?: string; children: (rows: T[]) => ReactNode }) {
-  const p = usePaged(items, { size, resetKey })
-  return <>{children(p.rows)}<Pager p={p} label={label} /></>
+export function Paged<T>({ items, size, resetKey, label, children, search = true, filters, placeholder = 'Cari…', toolbar }: {
+  items: readonly T[]; size?: number; resetKey?: unknown; label?: string; children: (rows: T[]) => ReactNode
+  search?: boolean | ((row: T) => string); filters?: PagedFilter<T>[]; placeholder?: string; toolbar?: ReactNode
+}) {
+  const [q, setQ] = useState('')
+  const [sel, setSel] = useState<Record<number, string>>({})
+  const opts = useMemo(() => (filters ?? []).map((f) => {
+    const vals = new Map<string, number>()
+    for (const r of items) { const v = f.get(r); if (v != null && v !== '') vals.set(String(v), (vals.get(String(v)) ?? 0) + 1) }
+    return [...vals.entries()].sort((a, b) => a[0].localeCompare(b[0], 'id', { numeric: true }))
+  }), [items, filters])
+  const shown = useMemo(() => {
+    const needle = q.trim().toLowerCase()
+    const text = typeof search === 'function' ? search : rowText
+    return items.filter((r) => {
+      for (const [i, v] of Object.entries(sel)) { if (v && String(filters?.[Number(i)]?.get(r) ?? '') !== v) return false }
+      return !needle || needle.split(/\s+/).every((w) => text(r).toLowerCase().includes(w))
+    })
+  }, [items, q, sel, search, filters])
+  const active = !!q || Object.values(sel).some(Boolean)
+  const p = usePaged(shown, { size, resetKey: `${String(resetKey)}|${q}|${JSON.stringify(sel)}` })
+  const showBar = (search !== false || (filters?.length ?? 0) > 0 || toolbar) && items.length > 0
+  return (
+    <>
+      {showBar && (
+        <div data-noprint className="grid grid-cols-[minmax(0,1fr)] gap-2 border-b px-4 py-3 sm:flex sm:flex-wrap sm:items-center">
+          {search !== false && (
+            <label className="relative block sm:w-72">
+              <span className="sr-only">{placeholder}</span>
+              <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+              <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={placeholder}
+                className="h-9 w-full rounded-md border bg-background pr-3 pl-9 text-sm outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring" />
+            </label>
+          )}
+          {(filters ?? []).map((f, i) => (
+            <select key={f.label} aria-label={f.label} value={sel[i] ?? ''} onChange={(e) => setSel((s) => ({ ...s, [i]: e.target.value }))}
+              className={cn('h-9 rounded-md border bg-background px-2.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring sm:max-w-56', sel[i] ? 'border-primary/60 text-foreground' : 'text-muted-foreground')}>
+              <option value="">{f.all ?? `Semua ${f.label.toLowerCase()}`}</option>
+              {opts[i]?.map(([v, n]) => <option key={v} value={v}>{v} ({n})</option>)}
+            </select>
+          ))}
+          {toolbar}
+          {active && (
+            <button type="button" onClick={() => { setQ(''); setSel({}) }} className="inline-flex h-9 items-center gap-1.5 rounded-md px-2.5 text-sm text-muted-foreground hover:bg-muted hover:text-foreground">
+              <X className="size-4" /> Reset
+            </button>
+          )}
+          <span className="text-sm text-muted-foreground tabular-nums sm:ml-auto">{active ? `${shown.length.toLocaleString('id-ID')} dari ${items.length.toLocaleString('id-ID')}` : `${items.length.toLocaleString('id-ID')}`} {label ?? 'data'}</span>
+        </div>
+      )}
+      {shown.length === 0 && items.length > 0 ? (
+        <div className="flex flex-col items-center gap-2 px-6 py-12 text-center">
+          <span className="grid size-11 place-items-center rounded-xl bg-muted text-muted-foreground"><SearchX className="size-5" /></span>
+          <p className="font-medium">Tidak ada data yang cocok</p>
+          <p className="text-sm text-muted-foreground">Ubah kata kunci atau filter.</p>
+          <button type="button" onClick={() => { setQ(''); setSel({}) }} className="mt-1 text-sm font-medium text-primary hover:underline">Hapus pencarian &amp; filter</button>
+        </div>
+      ) : children(p.rows)}
+      <Pager p={p} label={label} />
+    </>
+  )
 }

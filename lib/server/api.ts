@@ -5,6 +5,8 @@ import { canAttend, canMenu, getCurrentUser, type CurrentUser } from './auth'
 import type { HrMenu } from '../hris/menus'
 import { execute } from './db'
 import type { Role } from '../session-token'
+import { detectDevice } from './device'
+import { currentRequest, requestContext, type RequestContext } from './request-context'
 
 export class ApiError extends Error {
   constructor(public status: number, message: string) {
@@ -61,7 +63,7 @@ type Handler<P> = (ctx: Ctx<P>) => Promise<Response>
 // 'attendee' = karyawan, atau admin yang juga ditandai sebagai karyawan (bisa absen).
 // { menu } = admin atau pegawai yang role HRIS-nya memuat menu tersebut.
 export function route<P = Record<string, string>>(roles: Role[] | 'any' | 'attendee' | { menu: HrMenu }, handler: Handler<P>) {
-  return async (req: NextRequest, context: { params: Promise<P> }) => {
+  return async (req: NextRequest, context: { params: Promise<P> }) => requestContext.run(contextOf(req), async () => {
     try {
       assertSameOrigin(req)
       const user = await getCurrentUser()
@@ -72,22 +74,47 @@ export function route<P = Record<string, string>>(roles: Role[] | 'any' | 'atten
         if (!canMenu(user, roles.menu)) return fail(403, 'Anda tidak memiliki akses.')
       } else if (roles !== 'any' && !roles.includes(user.role)) return fail(403, 'Anda tidak memiliki akses.')
       const params = (await context?.params) ?? ({} as P)
-      return await handler({ req, user, params, ip: clientIp(req) })
+      const ip = clientIp(req)
+      const res = await handler({ req, user, params, ip })
+      await autoAudit(req, user.id, res.status, ip)
+      return res
     } catch (error) {
       return handleError(error)
     }
-  }
+  })
+}
+
+function contextOf(req: NextRequest): RequestContext {
+  return { method: req.method, path: req.nextUrl.pathname, userAgent: (req.headers.get('user-agent') ?? '').slice(0, 400), device: detectDevice(req.headers), audited: false }
+}
+
+/**
+ * Log otomatis untuk SEMUA aksi yang mengubah data (POST/PUT/PATCH/DELETE) dan ekspor/unduhan,
+ * bila handler belum mencatat audit yang lebih spesifik. Hanya jalur & ID yang dicatat — bukan isi data.
+ */
+async function autoAudit(req: NextRequest, userId: number, status: number, ip: string) {
+  const ctx = currentRequest()
+  if (!ctx || ctx.audited || status >= 400) return
+  const fmt = req.nextUrl.searchParams.get('format')
+  const isExport = req.method === 'GET' && (fmt === 'xlsx' || fmt === 'csv' || /\/(xlsx|csv|export)$/.test(ctx.path))
+  if (req.method === 'GET' && !isExport) return
+  const segs = ctx.path.replace(/^\/api\//, '').split('/').filter(Boolean)
+  const idSeg = segs.find((x) => /^\d+$/.test(x))
+  const resource = segs.filter((x) => !/^\d+$/.test(x)).join('/').slice(0, 40)
+  const extra: Record<string, string> = {}
+  if (isExport) { const t = req.nextUrl.searchParams.get('type'); if (t) extra.type = t; if (fmt) extra.format = fmt }
+  await audit(userId, isExport ? 'export' : `api_${req.method.toLowerCase()}`, resource, idSeg ? Number(idSeg) : null, Object.keys(extra).length ? extra : null, ip)
 }
 
 export function publicRoute(handler: (req: NextRequest) => Promise<Response>) {
-  return async (req: NextRequest) => {
+  return async (req: NextRequest) => requestContext.run(contextOf(req), async () => {
     try {
       assertSameOrigin(req)
       return await handler(req)
     } catch (error) {
       return handleError(error)
     }
-  }
+  })
 }
 
 function handleError(error: unknown) {
@@ -99,9 +126,14 @@ function handleError(error: unknown) {
 }
 
 export async function audit(userId: number | null, action: string, entity: string | null, entityId: number | null, detail: unknown, ip: string) {
+  const ctx = currentRequest()
+  if (ctx) ctx.audited = true
   try {
-    await execute('INSERT INTO audit_logs (user_id, action, entity, entity_id, detail, ip) VALUES (?, ?, ?, ?, ?, ?)', [
-      userId, action, entity, entityId, detail == null ? null : JSON.stringify(detail).slice(0, 4000), ip,
+    await execute(`INSERT INTO audit_logs (user_id, action, entity, entity_id, detail, ip, method, path, user_agent, device_type, device, os, browser)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, [
+      userId, action.slice(0, 60), entity?.slice(0, 40) ?? null, entityId, detail == null ? null : JSON.stringify(detail).slice(0, 4000), ip,
+      ctx?.method ?? null, ctx?.path.slice(0, 200) ?? null, ctx?.userAgent || null,
+      ctx?.device.type ?? null, ctx?.device.device ?? null, ctx?.device.os ?? null, ctx?.device.browser ?? null,
     ])
   } catch (error) {
     console.error('[audit]', error)

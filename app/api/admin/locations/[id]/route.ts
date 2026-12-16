@@ -1,6 +1,7 @@
 import { ApiError, audit, ok, parseBody, parseId, route } from '@/lib/server/api'
 import { execute } from '@/lib/server/db'
 import { locationSchema } from '@/lib/server/schemas'
+import { softDelete } from '@/lib/server/trash'
 
 export const PATCH = route<{ id: string }>(['admin'], async ({ req, user, params, ip }) => {
   const id = parseId(params.id)
@@ -15,8 +16,7 @@ export const PATCH = route<{ id: string }>(['admin'], async ({ req, user, params
 
 export const DELETE = route<{ id: string }>(['admin'], async ({ user, params, ip }) => {
   const id = parseId(params.id)
-  const r = await execute('DELETE FROM office_locations WHERE id = ?', [id])
-  if (r.affectedRows === 0) throw new ApiError(404, 'Lokasi tidak ditemukan.')
+  if (!(await softDelete({ table: 'office_locations', id, kind: 'Lokasi kantor', userId: user.id }))) throw new ApiError(404, 'Lokasi tidak ditemukan.')
   await audit(user.id, 'location_delete', 'office_location', id, null, ip)
   return ok({ deleted: true })
 })

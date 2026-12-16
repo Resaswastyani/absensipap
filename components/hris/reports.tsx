@@ -115,7 +115,7 @@ export function ReportsPage() {
         </Toolbar>
         {error && <div className="p-4"><Alert tone="danger">{error}</Alert></div>}
         {!d ? <div className="p-5"><Skeleton rows={6} /></div> : d.rows.length === 0 ? <EmptyState icon={<BarChart3 />} title="Tidak ada data untuk periode ini" /> : (
-          <Paged items={d.rows} resetKey={qs}>{(pageRows) => (
+          <Paged items={d.rows} resetKey={qs} filters={['department', 'status', 'jenis', 'tipe'].filter((k) => d.columns.some((c) => c.key === k)).map((k) => ({ label: d.columns.find((c) => c.key === k)!.label, get: (r: Record<string, unknown>) => (r[k] == null ? null : String(r[k])) }))}>{(pageRows) => (
             <div className="overflow-x-auto">
               <table className={cn('rtable', d.columns.filter((c) => c.kind === 'money' || c.kind === 'number').length >= 3 && 'rtable-stats')}>
                 <thead><tr>{d.columns.map((c) => <th key={c.key} className={cn(c.kind === 'money' || c.kind === 'number' ? 'text-right' : '')}>{c.label}</th>)}</tr></thead>

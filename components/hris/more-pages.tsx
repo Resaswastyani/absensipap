@@ -104,7 +104,7 @@ export function NipPage() {
       </div>
       <Card flush title="Pegawai belum ber-NIP">
         {!d ? <div className="p-5"><Skeleton rows={4} /></div> : d.pending.length === 0 ? <EmptyState icon={<BadgeCheck />} title="Semua pegawai aktif sudah punya NIP" /> : (
-          <Paged items={d.pending}>{(pageRows) => (
+          <Paged items={d.pending} filters={[{ label: 'Divisi', get: (r) => (r.department as string) ?? null }]}>{(pageRows) => (
             <div className="overflow-x-auto"><table className="rtable">
               <thead><tr><th className="w-0"><input type="checkbox" aria-label="Pilih semua" className="size-4 accent-[var(--primary)]" checked={pick.length === d.pending.length}
                 onChange={(e) => setPick(e.target.checked ? d.pending.map((p) => p.id) : [])} /></th><th>Nama</th><th>Divisi</th><th>Bergabung</th><th>NIK akun</th></tr></thead>
@@ -266,7 +266,7 @@ export function SalariesPage() {
           </div>}
         </Toolbar>
         {!rows ? <div className="p-5"><Skeleton rows={6} /></div> : (
-          <Paged items={list}>{(pageRows) => (
+          <Paged items={list} search={false} filters={[{ label: 'Divisi', get: (r) => r.department }, { label: 'Status kerja', get: (r) => r.status_kerja }, { label: 'Gaji', get: (r) => (r.has_salary ? 'Sudah diatur' : 'Belum diatur') }]}>{(pageRows) => (
             <div className="overflow-x-auto"><table className="rtable">
               <thead><tr><th>NIP</th><th>Nama</th>{tab === 'gaji' ? <><th>Gaji pokok</th><th>Tunjangan tetap</th><th data-wide>Upah BPJS Kes / TK</th><th>BPJS</th><th data-wide>PTKP</th></> : <><th data-wide>Status kerja</th><th>Struktur gaji</th><th>Ikut payroll</th></>}</tr></thead>
               <tbody>{pageRows.map((r) => (
@@ -316,7 +316,7 @@ export function ClaimBalancePage({ canSetup }: { canSetup: boolean }) {
       {tab === 'monitoring' ? (
         <Card flush>
           {!d ? <div className="p-5"><Skeleton rows={6} /></div> : d.categories.length === 0 ? <EmptyState icon={<ReceiptText />} title="Belum ada plafon maupun klaim di tahun ini" description="Atur plafon di tab Pengaturan plafon." /> : (
-            <Paged items={d.rows}>{(pageRows) => (
+            <Paged items={d.rows} filters={[{ label: 'Divisi', get: (r) => r.department }]}>{(pageRows) => (
               <div className="overflow-x-auto"><table className="rtable">
                 <thead><tr><th>NIP</th><th>Nama</th>{d.categories.map((c) => <th key={c}>{c}<span className="block text-[11px] font-normal text-muted-foreground">terpakai / plafon</span></th>)}</tr></thead>
                 <tbody>{pageRows.map((r) => (

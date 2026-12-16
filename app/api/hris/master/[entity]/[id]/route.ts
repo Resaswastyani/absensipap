@@ -1,7 +1,8 @@
 import { ApiError, audit, ok, parseBody, parseId, route } from '@/lib/server/api'
-import { execute } from '@/lib/server/db'
+import { execute, queryOne } from '@/lib/server/db'
 import { canMenu, type CurrentUser } from '@/lib/server/auth'
 import { MASTER } from '@/lib/server/hris/master'
+import { softDelete } from '@/lib/server/trash'
 
 type P = { entity: string; id: string }
 
@@ -30,13 +31,8 @@ export const PUT = route<P>('any', async ({ req, user, ip, params }) => {
 export const DELETE = route<P>('any', async ({ user, ip, params }) => {
   const e = entityOf(params.entity, user)
   const id = parseId(params.id)
-  try {
-    const r = await execute(`DELETE FROM ${e.table} WHERE id = ?`, [id])
-    if (!r.affectedRows) throw new ApiError(404, 'Data tidak ditemukan.')
-  } catch (err) {
-    if ((err as { code?: string }).code === 'ER_ROW_IS_REFERENCED_2') throw new ApiError(409, 'Data masih dipakai, nonaktifkan saja.')
-    throw err
-  }
+  const cat = e.table === 'hr_lookups' ? (await queryOne<{ category: string }>('SELECT category FROM hr_lookups WHERE id = ?', [id]))?.category : null
+  if (!(await softDelete({ table: e.table, id, kind: cat ? `Master ${cat.replace(/_/g, ' ')}` : e.label, userId: user.id }))) throw new ApiError(404, 'Data tidak ditemukan.')
   await audit(user.id, `hris_${params.entity}_delete`, e.table, id, null, ip)
   return ok({ id })
 })

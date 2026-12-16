@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { ApiError, audit, ok, parseBody, parseId, route } from '@/lib/server/api'
 import { execute, queryOne } from '@/lib/server/db'
 import { employeeFields } from '@/lib/server/schemas'
+import { softDelete } from '@/lib/server/trash'
 
 const updateSchema = z.object({ ...employeeFields, role: z.enum(['admin', 'employee']), is_active: z.boolean() }).partial()
 
@@ -48,8 +49,7 @@ export const DELETE = route<{ id: string }>(['admin'], async ({ user, params, ip
     await audit(user.id, 'employee_deactivate', 'user', id, null, ip)
     return ok({ deleted: false, deactivated: true })
   }
-  const result = await execute('DELETE FROM users WHERE id = ?', [id])
-  if (result.affectedRows === 0) throw new ApiError(404, 'Karyawan tidak ditemukan.')
+  if (!(await softDelete({ table: 'users', id, kind: 'Karyawan', userId: user.id }))) throw new ApiError(404, 'Karyawan tidak ditemukan.')
   await audit(user.id, 'employee_delete', 'user', id, null, ip)
   return ok({ deleted: true })
 })

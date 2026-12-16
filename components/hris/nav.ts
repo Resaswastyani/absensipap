@@ -165,6 +165,8 @@ export const HRIS_NAV: HrisNavGroup[] = [
       { href: '/hris/saldo-klaim?tab=atur', label: 'Pengaturan Saldo Klaim', menu: 'pengaturan' },
       { href: '/hris/pengaturan?tab=komponen', label: 'Komponen Gaji', menu: 'pengaturan' },
       { href: '/hris/role', label: 'Pengaturan Role Menu', adminOnly: true },
+      { href: '/hris/log-aktivitas', label: 'Log Aktivitas', adminOnly: true },
+      { href: '/hris/sampah', label: 'Tempat Sampah', adminOnly: true },
     ],
   },
 ]

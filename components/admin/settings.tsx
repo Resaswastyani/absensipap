@@ -10,19 +10,11 @@ import { Input } from '../ui/input'
 import { Label, Switch } from '../ui/misc'
 import { useOptions, type Department, type Shift } from './use-options'
 import { Paged } from '../pager'
+import { ActivityLog } from '../hris/system'
+import { ActionButton, RowActions as Actions } from '../row-actions'
 
 type Location = { id: number; name: string; address: string | null; latitude: number; longitude: number; radius_m: number; is_active: number }
-type Log = { id: number; action: string; entity: string | null; entity_id: number | null; ip: string | null; created_at: string; user_name: string | null; nik: string | null }
 
-const ACTION_LABEL: Record<string, string> = {
-  login: 'Login', check_in: 'Check-in', check_out: 'Check-out', change_password: 'Ganti kata sandi', profile_update: 'Ubah profil',
-  leave_create: 'Buat pengajuan', leave_cancel: 'Batalkan pengajuan', leave_approve: 'Setujui pengajuan', leave_reject: 'Tolak pengajuan',
-  employee_create: 'Tambah karyawan', employee_update: 'Ubah karyawan', employee_delete: 'Hapus karyawan', employee_deactivate: 'Nonaktifkan karyawan',
-  password_reset: 'Atur kata sandi', attendance_correct: 'Koreksi absensi', attendance_export: 'Ekspor rekap',
-  location_create: 'Tambah lokasi', location_update: 'Ubah lokasi', location_delete: 'Hapus lokasi',
-  shift_create: 'Tambah shift', shift_update: 'Ubah shift', shift_delete: 'Hapus shift',
-  department_create: 'Tambah divisi', department_update: 'Ubah divisi', department_delete: 'Hapus divisi',
-}
 
 type Tab = 'lokasi' | 'shift' | 'divisi' | 'log'
 
@@ -54,18 +46,8 @@ function ListRow({ icon, title, meta, menu }: { icon: ReactNode; title: ReactNod
   )
 }
 
-function RowActions({ label, onEdit, onDelete, extra }: { label: string; onEdit: () => void; onDelete: () => void; extra?: ReactNode }) {
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild><Button variant="ghost" size="icon-sm" aria-label={`Aksi untuk ${label}`}><MoreHorizontal /></Button></DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-48">
-        {extra}
-        <DropdownMenuItem onSelect={onEdit}><Pencil /> Ubah</DropdownMenuItem>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem variant="destructive" onSelect={onDelete}><Trash2 /> Hapus</DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
-  )
+function RowActions({ onEdit, onDelete, extra }: { label: string; onEdit: () => void; onDelete: () => void; extra?: ReactNode }) {
+  return <Actions compact extra={extra} onEdit={onEdit} onDelete={onDelete} />
 }
 
 /* ---------------- Lokasi ---------------- */
@@ -90,14 +72,14 @@ function LocationsTab() {
                 title={<>{l.name}{!l.is_active && <Badge tone="neutral">Nonaktif</Badge>}</>}
                 meta={<>{l.address ? `${l.address} · ` : ''}{Number(l.latitude).toFixed(6)}, {Number(l.longitude).toFixed(6)} · radius {l.radius_m} m</>}
                 menu={<RowActions label={l.name} onEdit={() => setEditing(l)} onDelete={() => setDeleting(l)}
-                  extra={<DropdownMenuItem asChild><a href={`https://www.google.com/maps/search/?api=1&query=${l.latitude},${l.longitude}`} target="_blank" rel="noopener noreferrer"><ExternalLink /> Buka di peta</a></DropdownMenuItem>} />}
+                  extra={<ActionButton compact icon={<ExternalLink />} label="Buka di peta" href={`https://www.google.com/maps/search/?api=1&query=${l.latitude},${l.longitude}`} />} />}
               />
             ))}
           </ul>
         )}
       </Card>
       <LocationForm value={editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); toast('Lokasi tersimpan.'); load() }} />
-      <ConfirmDialog open={deleting !== null} title="Hapus lokasi?" message={`Lokasi "${deleting?.name}" akan dihapus. Riwayat absensi tetap tersimpan.`} confirmLabel="Hapus" loading={busy} onClose={() => setDeleting(null)}
+      <ConfirmDialog open={deleting !== null} title="Hapus lokasi?" message={`Lokasi "${deleting?.name}" akan dihapus. Riwayat absensi tetap tersimpan. Data bisa dipulihkan dari Tempat Sampah.`} confirmLabel="Hapus" loading={busy} onClose={() => setDeleting(null)}
         onConfirm={async () => { setBusy(true); try { await api(`/api/admin/locations/${deleting!.id}`, { method: 'DELETE' }); toast('Lokasi dihapus.'); setDeleting(null); load() } catch (e) { toast(errorMessage(e), 'danger') } finally { setBusy(false) } }} />
     </>
   )
@@ -237,7 +219,7 @@ function ShiftsTab() {
           {error && <div className="sm:col-span-2"><Alert tone="danger">{error}</Alert></div>}
         </form>
       </Modal>
-      <ConfirmDialog open={deleting !== null} title="Hapus shift?" message={`Karyawan pada "${deleting?.name}" akan memakai shift default.`} confirmLabel="Hapus" loading={busy} onClose={() => setDeleting(null)}
+      <ConfirmDialog open={deleting !== null} title="Hapus shift?" message={`Karyawan pada "${deleting?.name}" akan memakai shift default. Data bisa dipulihkan dari Tempat Sampah.`} confirmLabel="Hapus" loading={busy} onClose={() => setDeleting(null)}
         onConfirm={async () => { setBusy(true); try { await api(`/api/admin/shifts/${deleting!.id}`, { method: 'DELETE' }); toast('Shift dihapus.'); setDeleting(null); reload() } catch (e) { toast(errorMessage(e), 'danger') } finally { setBusy(false) } }} />
     </>
   )
@@ -278,7 +260,7 @@ function DepartmentsTab() {
         footer={<><Button variant="secondary" onClick={() => setEditing(null)}>Batal</Button><Button loading={busy} onClick={async () => { setBusy(true); try { await api(`/api/admin/departments/${editing!.id}`, { method: 'PATCH', body: { name: editName } }); toast('Divisi diperbarui.'); setEditing(null); reload() } catch (e) { toast(errorMessage(e), 'danger') } finally { setBusy(false) } }}>Simpan</Button></>}>
         <Field label="Nama divisi" htmlFor="d-name"><Input id="d-name" value={editName} onChange={(e) => setEditName(e.target.value)} /></Field>
       </Modal>
-      <ConfirmDialog open={deleting !== null} title="Hapus divisi?" message={`Karyawan di divisi "${deleting?.name}" akan menjadi tanpa divisi.`} confirmLabel="Hapus" loading={busy} onClose={() => setDeleting(null)}
+      <ConfirmDialog open={deleting !== null} title="Hapus divisi?" message={`Karyawan di divisi "${deleting?.name}" akan menjadi tanpa divisi. Data bisa dipulihkan dari Tempat Sampah.`} confirmLabel="Hapus" loading={busy} onClose={() => setDeleting(null)}
         onConfirm={async () => { setBusy(true); try { await api(`/api/admin/departments/${deleting!.id}`, { method: 'DELETE' }); toast('Divisi dihapus.'); setDeleting(null); reload() } catch (e) { toast(errorMessage(e), 'danger') } finally { setBusy(false) } }} />
     </>
   )
@@ -286,31 +268,5 @@ function DepartmentsTab() {
 
 /* ---------------- Log ---------------- */
 function LogsTab() {
-  const [rows, setRows] = useState<Log[] | null>(null)
-  const [error, setError] = useState('')
-  useEffect(() => { api<Log[]>('/api/admin/audit-logs').then(setRows).catch((e) => setError(errorMessage(e))) }, [])
-  return (
-    <Card title="Log aktivitas" description="200 aktivitas terakhir di sistem." flush>
-      {error && <div className="p-4"><Alert tone="danger">{error}</Alert></div>}
-      {!rows ? <div className="p-5"><Skeleton rows={6} /></div> : rows.length === 0 ? <EmptyState title="Belum ada aktivitas" /> : (
-        <Paged items={rows}>{(pageRows) => (
-          <div className="w-full overflow-x-auto">
-            <table className="rtable">
-              <thead><tr><th>Aktivitas</th><th>Pengguna</th><th>Objek</th><th>IP</th></tr></thead>
-              <tbody>
-                {pageRows.map((r) => (
-                  <tr key={r.id}>
-                    <td data-primary><span className="font-medium">{ACTION_LABEL[r.action] ?? r.action}</span><span className="sub">{dateTime(r.created_at)}</span></td>
-                    <td data-label="Pengguna">{r.user_name ?? 'Sistem'}</td>
-                    <td data-label="Objek" className="text-muted-foreground">{r.entity ? `${r.entity} #${r.entity_id ?? ''}` : '—'}</td>
-                    <td data-label="IP"><code className="font-mono text-xs">{r.ip ?? '—'}</code></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}</Paged>
-      )}
-    </Card>
-  )
+  return <ActivityLog embedded />
 }

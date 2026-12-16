@@ -10,6 +10,7 @@ import { Input, NativeSelect } from '../ui/input'
 import { Label, Switch } from '../ui/misc'
 import { useOptions, type Department, type Shift } from './use-options'
 import { Paged } from '../pager'
+import { ActionButton, RowActions } from '../row-actions'
 
 type Employee = {
   id: number; nik: string; name: string; email: string | null; role: 'admin' | 'employee'; position: string | null; phone: string | null
@@ -88,7 +89,7 @@ export function AdminEmployees() {
         {!rows ? <div className="p-5"><Skeleton rows={6} /></div> : rows.length === 0 ? (
           <EmptyState title="Tidak ada data" description="Belum ada karyawan yang cocok dengan filter." />
         ) : (
-          <Paged items={rows}>{(pageRows) => (
+          <Paged items={rows} search={false} filters={[{ label: 'Shift', get: (r) => r.shift_name ?? 'Default' }, { label: 'Jabatan', get: (r) => r.position }]}>{(pageRows) => (
             <div className="w-full overflow-x-auto">
               <table className="rtable">
                 <thead><tr><th>Karyawan</th><th>Divisi &amp; jabatan</th><th data-wide>Shift</th><th>Peran</th><th>Status</th><th data-wide>Login terakhir</th><th className="w-12"><span className="sr-only">Aksi</span></th></tr></thead>
@@ -104,7 +105,6 @@ export function AdminEmployees() {
                               <p className="truncate text-xs text-muted-foreground">{r.email ?? `NIK ${r.nik}`}</p>
                             </div>
                           </div>
-                          <div className="md:hidden"><RowMenu r={r} onEdit={setEditing} onPassword={setPwTarget} onConfirm={(kind) => setConfirm({ kind, emp: r })} /></div>
                         </div>
                       </td>
                       <td data-label="Divisi"><span>{r.department ?? '—'}<span className="sub">{r.position ?? ''}</span></span></td>
@@ -117,7 +117,7 @@ export function AdminEmployees() {
                       </td>
                       <td data-label="Status">{r.is_active ? <Badge tone="success">Aktif</Badge> : <Badge tone="neutral">Nonaktif</Badge>}</td>
                       <td data-label="Login terakhir" data-wide className="text-muted-foreground">{r.last_login_at ? dateTime(r.last_login_at) : 'Belum pernah'}</td>
-                      <td data-desktop className="text-right">
+                      <td data-label="Aksi" className="text-right">
                         <RowMenu r={r} onEdit={setEditing} onPassword={setPwTarget} onConfirm={(kind) => setConfirm({ kind, emp: r })} />
                       </td>
                     </tr>
@@ -142,7 +142,7 @@ export function AdminEmployees() {
         tone={confirm?.kind === 'toggle' && !confirm.emp.is_active ? 'primary' : 'danger'}
         message={confirm?.kind === 'toggle'
           ? confirm.emp.is_active ? `${confirm.emp.name} tidak akan bisa login sampai diaktifkan kembali.` : `${confirm.emp.name} akan dapat login kembali.`
-          : `Data ${confirm?.emp.name} akan dihapus. Bila sudah memiliki riwayat absensi, akun hanya dinonaktifkan agar riwayat tetap tersimpan.`}
+          : `Data ${confirm?.emp.name} akan dihapus. Bila sudah memiliki riwayat absensi, akun hanya dinonaktifkan agar riwayat tetap tersimpan. Data bisa dipulihkan dari Tempat Sampah.`}
       />
 
       <SetPasswordForm emp={pwTarget} onClose={() => setPwTarget(null)} onDone={(password) => { const e = pwTarget!; setPwTarget(null); setTempPassword({ name: e.name, nik: e.nik, password }); load() }} />
@@ -165,18 +165,11 @@ export function AdminEmployees() {
 
 function RowMenu({ r, onEdit, onPassword, onConfirm }: { r: Employee; onEdit: (e: Employee) => void; onPassword: (e: Employee) => void; onConfirm: (kind: 'delete' | 'toggle') => void }) {
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon-sm" aria-label={`Aksi untuk ${r.name}`}><MoreHorizontal /></Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-52">
-        <DropdownMenuItem onSelect={() => onEdit(r)}><Pencil /> Ubah data</DropdownMenuItem>
-        <DropdownMenuItem onSelect={() => onPassword(r)}><KeyRound /> Atur kata sandi</DropdownMenuItem>
-        <DropdownMenuItem onSelect={() => onConfirm('toggle')}>{r.is_active ? <UserX /> : <UserCheck />} {r.is_active ? 'Nonaktifkan' : 'Aktifkan'}</DropdownMenuItem>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem variant="destructive" onSelect={() => onConfirm('delete')}><Trash2 /> Hapus</DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <RowActions onView={() => { window.location.href = `/hris/pegawai/${r.id}` }} onEdit={() => onEdit(r)} onDelete={() => onConfirm('delete')}
+      extra={<>
+        <ActionButton icon={<KeyRound />} label="Atur kata sandi" onClick={() => onPassword(r)} />
+        <ActionButton icon={r.is_active ? <UserX /> : <UserCheck />} label={r.is_active ? 'Nonaktifkan' : 'Aktifkan'} onClick={() => onConfirm('toggle')} />
+      </>} />
   )
 }
 

@@ -1,6 +1,7 @@
 import { ApiError, audit, ok, parseBody, parseId, route } from '@/lib/server/api'
 import { execute } from '@/lib/server/db'
 import { roleSchema, saveRoleUsers } from '@/lib/server/hris/roles'
+import { softDelete } from '@/lib/server/trash'
 
 type P = { id: string }
 
@@ -16,9 +17,7 @@ export const PUT = route<P>(['admin'], async ({ req, user, ip, params }) => {
 
 export const DELETE = route<P>(['admin'], async ({ user, ip, params }) => {
   const id = parseId(params.id)
-  await execute('UPDATE users SET hr_role_id = NULL WHERE hr_role_id = ?', [id])
-  const r = await execute('DELETE FROM hr_roles WHERE id = ?', [id])
-  if (!r.affectedRows) throw new ApiError(404, 'Role tidak ditemukan.')
+  if (!(await softDelete({ table: 'hr_roles', id, kind: 'Role menu', userId: user.id, alsoNull: [{ table: 'users', column: 'hr_role_id' }] }))) throw new ApiError(404, 'Role tidak ditemukan.')
   await audit(user.id, 'hris_role_delete', 'hr_role', id, null, ip)
   return ok({ id })
 })

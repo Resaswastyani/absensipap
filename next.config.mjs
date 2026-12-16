@@ -27,6 +27,8 @@ const securityHeaders = [
   { key: 'Permissions-Policy', value: 'camera=(self), geolocation=(self), microphone=(), payment=(), usb=()' },
   { key: 'Cross-Origin-Opener-Policy', value: 'same-origin' },
   // Portal internal: jangan diindeks mesin pencari.
+  // Minta browser mengirim model HP & versi OS (Client Hints) untuk log aktivitas perangkat.
+  { key: 'Accept-CH', value: 'Sec-CH-UA-Model, Sec-CH-UA-Platform-Version, Sec-CH-UA-Mobile, Sec-CH-UA-Platform' },
   { key: 'X-Robots-Tag', value: 'noindex, nofollow, noarchive, nosnippet, noimageindex' },
 ]
 
