@@ -197,9 +197,9 @@ export function EmployeeProfile({ id, isAdmin, self = false }: { id: number | 'm
           <img src="/logo-mark.png" alt="" width={512} height={512} className="pointer-events-none absolute top-1/2 right-4 size-40 -translate-y-1/2 -rotate-12 opacity-[0.08] brightness-0 invert select-none sm:right-10 sm:size-48" />
         </div>
         <div className="px-5 pb-5 sm:px-6">
-          <div className="relative -mt-9 flex flex-col gap-3 sm:-mt-10 sm:flex-row sm:items-end sm:gap-5">
+          <div className="relative -mt-10 flex flex-col gap-3 sm:-mt-12 sm:flex-row sm:items-start sm:gap-5">
             <span className="w-fit shrink-0 rounded-full bg-card p-1 shadow-sm"><Avatar name={d.user.name} size={84} /></span>
-            <div className="min-w-0 flex-1 sm:pb-0.5">
+            <div className="min-w-0 flex-1 sm:pt-16">
               <div className="flex flex-wrap items-center gap-2">
                 <h1 className="text-xl leading-tight font-semibold tracking-tight sm:text-2xl">{d.user.name}</h1>
                 {!d.user.is_active && <Badge tone="danger">Nonaktif</Badge>}
@@ -212,7 +212,7 @@ export function EmployeeProfile({ id, isAdmin, self = false }: { id: number | 'm
                 {!!p.branch_name && <span className="inline-flex min-w-0 items-center gap-1.5"><MapPin /><span className="truncate">{String(p.branch_name)}</span></span>}
               </div>
             </div>
-            {isAdmin && !self && <Button icon={<Pencil />} onClick={() => setEditing(true)} className="w-full sm:w-auto">Ubah data</Button>}
+            {isAdmin && !self && <Button icon={<Pencil />} onClick={() => setEditing(true)} className="w-full sm:mt-16 sm:w-auto">Ubah data</Button>}
           </div>
           <dl className="mt-5 grid grid-cols-2 gap-px overflow-hidden rounded-lg border bg-border lg:grid-cols-4">
             {([
