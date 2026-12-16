@@ -9,7 +9,7 @@ import { deflateRawSync } from 'node:zlib'
 /** Indeks gaya (lihat STYLES). */
 export const S = {
   text: 0, head: 1, number: 2, money: 3, date: 4, title: 5,
-  bold: 6, boldMoney: 7, section: 8, thpLabel: 9, thpMoney: 10, muted: 11, plain: 12, badge: 13, sectionRight: 14, label: 15,
+  bold: 6, boldMoney: 7, section: 8, thpLabel: 9, thpMoney: 10, muted: 11, plain: 12, badge: 13, sectionRight: 14, label: 15, titleIndent: 16, mutedIndent: 17,
 } as const
 export type Cell = { v: string | number | null; s?: number } | null
 export type Sheet = {
@@ -20,6 +20,10 @@ export type Sheet = {
   freezeRow?: number
   autoFilter?: string
   print?: boolean
+  /** Tinggi baris khusus (pt), indeks baris 0-based. */
+  heights?: Record<number, number>
+  /** Gambar PNG di atas sheet; posisi dari sel (col,row 0-based) + geser piksel. alpha 0–100 (100 = penuh). */
+  images?: { png: Buffer; col: number; row: number; dx?: number; dy?: number; w: number; h: number; alpha?: number }[]
 }
 
 const STYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
@@ -41,7 +45,7 @@ const STYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <border><left/><right/><top/><bottom style="thin"><color rgb="FFD9DEE5"/></bottom><diagonal/></border>
 <border><left/><right/><top style="thin"><color rgb="FF0D2231"/></top><bottom/><diagonal/></border></borders>
 <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
-<cellXfs count="16">
+<cellXfs count="18">
 <xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1"/>
 <xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment vertical="center"/></xf>
 <xf numFmtId="3" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1"/>
@@ -58,6 +62,8 @@ const STYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <xf numFmtId="0" fontId="6" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment horizontal="right"/></xf>
 <xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment horizontal="right"/></xf>
 <xf numFmtId="0" fontId="5" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment vertical="center"/></xf>
+<xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment vertical="bottom" indent="6"/></xf>
+<xf numFmtId="0" fontId="5" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment vertical="top" indent="6"/></xf>
 </cellXfs></styleSheet>`
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!)
@@ -82,7 +88,8 @@ function sheetXml(sh: Sheet) {
       if (typeof c.v === 'number') return `<c r="${ref}" s="${s}"><v>${c.v}</v></c>`
       return `<c r="${ref}" s="${s}" t="inlineStr"><is><t xml:space="preserve">${esc(c.v)}</t></is></c>`
     }).join('')
-    return `<row r="${ri + 1}">${cells}</row>`
+    const ht = sh.heights?.[ri]
+    return `<row r="${ri + 1}"${ht ? ` ht="${ht}" customHeight="1"` : ''}>${cells}</row>`
   }).join('\n')
   const pane = sh.freezeRow ? `<pane ySplit="${sh.freezeRow}" topLeftCell="A${sh.freezeRow + 1}" activePane="bottomLeft" state="frozen"/>` : ''
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
@@ -96,7 +103,27 @@ ${rows}
 ${sh.autoFilter ? `<autoFilter ref="${sh.autoFilter}"/>` : ''}
 ${sh.merges?.length ? `<mergeCells count="${sh.merges.length}">${sh.merges.map((m) => `<mergeCell ref="${m}"/>`).join('')}</mergeCells>` : ''}
 ${sh.print ? '<pageMargins left="0.6" right="0.6" top="0.6" bottom="0.6" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="portrait" fitToWidth="1" fitToHeight="0"/><ignoredErrors><ignoredError sqref="A1:Z500" numberStoredAsText="1"/></ignoredErrors>' : ''}
+${sh.images?.length ? '<drawing r:id="rId1"/>' : ''}
 </worksheet>`
+}
+
+const EMU = 9525 // per piksel
+/** Posisi piksel → sel + offset (lebar kolom ≈ w×7+5 px, tinggi baris default 20 px). */
+function anchorAt(sh: Sheet, col: number, row: number, dx: number, dy: number) {
+  const colPx = (i: number) => Math.round((sh.widths[i] ?? 8.43) * 7 + 5)
+  const rowPx = (i: number) => Math.round((sh.heights?.[i] ?? 15) * 4 / 3)
+  while (dx >= colPx(col)) { dx -= colPx(col); col++ }
+  while (dy >= rowPx(row)) { dy -= rowPx(row); row++ }
+  return { col, row, dx, dy }
+}
+function drawingXml(sh: Sheet) {
+  const pics = (sh.images ?? []).map((im, i) => {
+    const a = anchorAt(sh, im.col, im.row, im.dx ?? 0, im.dy ?? 0)
+    const cx = im.w * EMU, cy = im.h * EMU
+    const alpha = im.alpha != null && im.alpha < 100 ? `<a:alphaModFix amt="${Math.round(im.alpha * 1000)}"/>` : ''
+    return `<xdr:oneCellAnchor editAs="oneCell"><xdr:from><xdr:col>${a.col}</xdr:col><xdr:colOff>${a.dx * EMU}</xdr:colOff><xdr:row>${a.row}</xdr:row><xdr:rowOff>${a.dy * EMU}</xdr:rowOff></xdr:from><xdr:ext cx="${cx}" cy="${cy}"/><xdr:pic><xdr:nvPicPr><xdr:cNvPr id="${i + 2}" name="Logo ${i + 1}" descr="Logo PT Pandawa Amerta Packindo"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr><xdr:blipFill><a:blip r:embed="rId${i + 1}">${alpha}</a:blip><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor>`
+  }).join('')
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">${pics}</xdr:wsDr>`
 }
 
 /** Nama sheet unik & valid (maks 31 karakter, tanpa karakter terlarang). */
@@ -115,9 +142,19 @@ export function buildWorkbook(sheets: Sheet[]): Buffer {
   const names = sheetNames(sheets.map((s) => s.name))
   const filterNames = sheets.map((s, i) => s.autoFilter
     ? `<definedName name="_xlnm._FilterDatabase" localSheetId="${i}" hidden="1">'${esc(names[i])}'!${s.autoFilter.replace(/([A-Z]+)(\d+)/g, '$$$1$$$2')}</definedName>` : '').join('')
+  // Gambar: satu file media per Buffer unik, satu drawing per sheet yang bergambar
+  const media = new Map<Buffer, string>()
+  for (const sh of sheets) for (const im of sh.images ?? []) if (!media.has(im.png)) media.set(im.png, `image${media.size + 1}.png`)
+  const drawn = sheets.map((sh, i) => (sh.images?.length ? i : -1)).filter((i) => i >= 0)
+  const REL = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships'
+  const extra: [string, string][] = drawn.flatMap((si, di) => [
+    [`xl/worksheets/_rels/sheet${si + 1}.xml.rels`, `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${REL}/drawing" Target="../drawings/drawing${di + 1}.xml"/></Relationships>`],
+    [`xl/drawings/drawing${di + 1}.xml`, drawingXml(sheets[si])],
+    [`xl/drawings/_rels/drawing${di + 1}.xml.rels`, `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${sheets[si].images!.map((im, k) => `<Relationship Id="rId${k + 1}" Type="${REL}/image" Target="../media/${media.get(im.png)}"/>`).join('')}</Relationships>`],
+  ] as [string, string][])
   const files: [string, string][] = [
     ['[Content_Types].xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>${sheets.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`],
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>${media.size ? '<Default Extension="png" ContentType="image/png"/>' : ''}<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>${sheets.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${drawn.map((_, di) => `<Override PartName="/xl/drawings/drawing${di + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>`).join('')}</Types>`],
     ['_rels/.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
     ['xl/workbook.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
@@ -126,8 +163,9 @@ export function buildWorkbook(sheets: Sheet[]): Buffer {
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${sheets.map((_, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('')}<Relationship Id="rId${sheets.length + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`],
     ['xl/styles.xml', STYLES],
     ...sheets.map((s, i) => [`xl/worksheets/sheet${i + 1}.xml`, sheetXml(s)] as [string, string]),
+    ...extra,
   ]
-  return zip(files.map(([n, s]) => [n, Buffer.from(s, 'utf8')]))
+  return zip([...files.map(([n, s]) => [n, Buffer.from(s, 'utf8')] as [string, Buffer]), ...[...media].map(([b, n]) => [`xl/media/${n}`, b] as [string, Buffer])])
 }
 
 /* ---------- Tabel laporan (satu sheet) ---------- */

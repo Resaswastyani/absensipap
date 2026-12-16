@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import Link from 'next/link'
-import { ArrowLeft, ChevronRight, Download, Pencil, Plus, Search, Trash2, UserPlus } from 'lucide-react'
+import { ArrowLeft, Briefcase, Building2, CalendarCheck, CalendarDays, ChevronRight, Download, IdCard, Mail, MapPin, Package, Pencil, Phone, Plus, Search, Trash2, UserPlus, UserRound, Users, Wallet } from 'lucide-react'
 import { PERSONAL_FIELDS, PTKP_STATUSES } from '@/lib/hris/types'
 import { api, errorMessage } from '@/lib/client'
 import { shortDate } from '@/lib/format'
@@ -158,6 +158,15 @@ function nameOf(opts: Opt[], id: unknown) {
   return opts.find((o) => o.id === Number(id))?.name ?? null
 }
 
+/** Keadaan kosong ringkas untuk kartu kecil. */
+function MiniEmpty({ icon, text }: { icon: ReactNode; text: string }) {
+  return (
+    <div className="flex items-center gap-3 px-5 py-5 text-sm text-muted-foreground">
+      <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-muted [&_svg]:size-4">{icon}</span>{text}
+    </div>
+  )
+}
+
 export function EmployeeProfile({ id, isAdmin, self = false }: { id: number | 'me'; isAdmin: boolean; self?: boolean }) {
   const { meta } = useMeta()
   const [d, setD] = useState<ProfileData | null>(null)
@@ -182,62 +191,118 @@ export function EmployeeProfile({ id, isAdmin, self = false }: { id: number | 'm
   return (
     <div className="grid grid-cols-1 gap-6">
       {!self && <Link href="/hris/pegawai" className="inline-flex w-fit items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="size-4" /> Semua pegawai</Link>}
-      <Card>
-        <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
-          <Avatar name={d.user.name} size={64} />
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-xl font-semibold sm:text-2xl">{d.user.name}</h1>
-              {!d.user.is_active && <Badge tone="danger">Nonaktif</Badge>}
-              {!!d.user.hris_only && <Badge tone="neutral">Khusus HRIS</Badge>}
-              {typeof p.status_kerja === 'string' && <Badge tone="info">{p.status_kerja}</Badge>}
-            </div>
-            <p className="mt-1 text-sm text-muted-foreground">{[p.jabatan ?? d.user.position, d.user.department, p.branch_name].filter(Boolean).join(' · ') || '—'}</p>
-            <p className="mt-0.5 text-[13px] text-muted-foreground">NIP {d.user.nik}{p.join_date ? ` · bergabung ${shortDate(String(p.join_date))} (${tenure(String(p.join_date))})` : ''}</p>
-          </div>
-          {isAdmin && !self && <Button icon={<Pencil />} onClick={() => setEditing(true)}>Ubah data</Button>}
+      <section className="overflow-hidden rounded-xl border bg-card shadow-xs">
+        <div aria-hidden className="relative h-20 overflow-hidden bg-[#0d2231] sm:h-24 dark:bg-[#0f1f2c]">
+          <div className="absolute -top-20 right-10 size-56 rounded-full bg-[#1ea7dc]/25 blur-3xl" />
+          <img src="/logo-mark.png" alt="" width={512} height={512} className="pointer-events-none absolute top-1/2 right-4 size-40 -translate-y-1/2 -rotate-12 opacity-[0.08] brightness-0 invert select-none sm:right-10 sm:size-48" />
         </div>
-      </Card>
+        <div className="px-5 pb-5 sm:px-6">
+          <div className="-mt-9 flex flex-col gap-3 sm:-mt-10 sm:flex-row sm:items-end sm:gap-5">
+            <span className="w-fit shrink-0 rounded-full bg-card p-1 shadow-sm"><Avatar name={d.user.name} size={84} /></span>
+            <div className="min-w-0 flex-1 sm:pb-0.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="text-xl leading-tight font-semibold tracking-tight sm:text-2xl">{d.user.name}</h1>
+                {!d.user.is_active && <Badge tone="danger">Nonaktif</Badge>}
+                {!!d.user.hris_only && <Badge tone="neutral">Khusus HRIS</Badge>}
+                {typeof p.status_kerja === 'string' && <Badge tone="info">{p.status_kerja}</Badge>}
+              </div>
+              <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground [&_svg]:size-3.5 [&_svg]:shrink-0">
+                {(p.jabatan ?? d.user.position) && <span className="inline-flex items-center gap-1.5"><Briefcase />{String(p.jabatan ?? d.user.position)}</span>}
+                {d.user.department && <span className="inline-flex items-center gap-1.5"><Building2 />{d.user.department}</span>}
+                {!!p.branch_name && <span className="inline-flex min-w-0 items-center gap-1.5"><MapPin /><span className="truncate">{String(p.branch_name)}</span></span>}
+              </div>
+            </div>
+            {isAdmin && !self && <Button icon={<Pencil />} onClick={() => setEditing(true)} className="w-full sm:w-auto">Ubah data</Button>}
+          </div>
+          <dl className="mt-5 grid grid-cols-2 gap-px overflow-hidden rounded-lg border bg-border lg:grid-cols-4">
+            {([
+              [IdCard, 'NIP', d.user.nik || '—', null],
+              [CalendarDays, 'Bergabung', p.join_date ? shortDate(String(p.join_date)) : '—', p.join_date ? tenure(String(p.join_date)) : null],
+              [CalendarCheck, `Saldo cuti ${d.balance.year}`, `${d.balance.remaining} hari`, `dari ${Number(d.balance.quota) + Number(d.balance.adjustment)} hari`],
+              [UserRound, 'Atasan', (p.atasan_name as string) || '—', null],
+            ] as const).map(([Icon, label, value, sub]) => (
+              <div key={label} className="min-w-0 bg-card px-4 py-3">
+                <dt className="flex items-center gap-1.5 text-xs text-muted-foreground"><Icon className="size-3.5" />{label}</dt>
+                <dd className="mt-1 truncate text-sm font-semibold">{value}{sub && <span className="ml-1.5 text-xs font-normal text-muted-foreground">{sub}</span>}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      </section>
 
       {editing ? <ProfileEditor d={d} onCancel={() => setEditing(false)} onSaved={() => { setEditing(false); load() }} /> : (
         <>
           <Tabs value={tab} onChange={setTab} items={[
             { value: 'ringkas', label: 'Ringkasan' }, { value: 'pekerjaan', label: 'Pekerjaan' }, { value: 'pribadi', label: 'Data diri' }, { value: 'payroll', label: 'Payroll' },
           ]} />
-          {tab === 'ringkas' && (
-            <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-              <Card title={`Saldo cuti ${d.balance.year}`}>
-                <p className="text-3xl font-semibold">{d.balance.remaining}<span className="ml-1 text-sm font-normal text-muted-foreground">hari tersisa</span></p>
-                <DL cols={3} items={[['Hak', d.balance.quota], ['Penyesuaian', d.balance.adjustment], ['Terpakai', d.balance.used]]} />
+          {tab === 'ringkas' && (() => {
+            const total = Number(d.balance.quota) + Number(d.balance.adjustment)
+            const used = Number(d.balance.used)
+            const pct = total > 0 ? Math.min(100, Math.round((used / total) * 100)) : 0
+            return (
+            <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
+              <Card title={`Saldo cuti ${d.balance.year}`} description="Cuti tahunan">
+                <div className="flex items-end justify-between gap-3">
+                  <p className="flex items-baseline gap-1.5"><span className="text-4xl font-semibold tracking-tight tabular-nums">{d.balance.remaining}</span><span className="text-sm text-muted-foreground">hari tersisa</span></p>
+                  <span className="pb-1 text-xs text-muted-foreground">{pct}% terpakai</span>
+                </div>
+                <div className="mt-3 h-2 overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Cuti terpakai">
+                  <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${pct}%` }} />
+                </div>
+                <div className="mt-4 grid grid-cols-3 gap-2">
+                  {([['Hak', d.balance.quota], ['Penyesuaian', d.balance.adjustment], ['Terpakai', d.balance.used]] as const).map(([k, v]) => (
+                    <div key={k} className="rounded-lg bg-muted/60 px-3 py-2.5">
+                      <p className="truncate text-[11px] text-muted-foreground">{k}</p>
+                      <p className="mt-0.5 font-semibold tabular-nums">{v}</p>
+                    </div>
+                  ))}
+                </div>
               </Card>
-              <Card title="Kontak">
-                <DL cols={1} items={[['Email', d.user.email], ['Telepon', d.user.phone], ['Atasan', (p.atasan_name as string) ?? null]]} />
+              <Card title="Kontak" flush>
+                <ul className="divide-y">
+                  {([
+                    [Mail, 'Email', d.user.email, d.user.email ? `mailto:${d.user.email}` : null],
+                    [Phone, 'Telepon', d.user.phone, d.user.phone ? `tel:${d.user.phone}` : null],
+                    [UserRound, 'Atasan', (p.atasan_name as string) || null, null],
+                  ] as const).map(([Icon, label, value, href]) => (
+                    <li key={label} className="flex items-center gap-3 px-5 py-3">
+                      <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground"><Icon className="size-4" /></span>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-xs text-muted-foreground">{label}</p>
+                        {value ? (href ? <a href={href} className="block truncate text-sm font-medium hover:text-primary hover:underline">{value}</a> : <p className="truncate text-sm font-medium">{value}</p>) : <p className="text-sm text-muted-foreground">—</p>}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
               </Card>
-              <Card title="Bawahan langsung" flush>
-                {d.subordinates.length === 0 ? <EmptyState title="Tidak ada bawahan" /> : (
-                  <ul className="divide-y">{d.subordinates.map((s) => (
+              <Card title="Bawahan langsung" flush actions={d.subordinates.length > 0 ? <Badge tone="neutral" dot={false}>{d.subordinates.length}</Badge> : undefined}>
+                {d.subordinates.length === 0 ? <MiniEmpty icon={<Users />} text="Tidak ada bawahan langsung" /> : (
+                  <ul className="max-h-64 divide-y overflow-y-auto">{d.subordinates.map((s) => (
                     <li key={s.id} className="flex items-center gap-3 px-5 py-2.5"><Avatar name={s.name} size={30} />
-                      {isAdmin ? <Link href={`/hris/pegawai/${s.id}`} className="min-w-0 flex-1 truncate text-sm hover:underline">{s.name}</Link> : <span className="min-w-0 flex-1 truncate text-sm">{s.name}</span>}
-                      <span className="truncate text-xs text-muted-foreground">{s.position ?? ''}</span></li>
+                      <div className="min-w-0 flex-1">
+                        {isAdmin ? <Link href={`/hris/pegawai/${s.id}`} className="block truncate text-sm font-medium hover:underline">{s.name}</Link> : <span className="block truncate text-sm font-medium">{s.name}</span>}
+                        {s.position && <span className="block truncate text-xs text-muted-foreground">{s.position}</span>}
+                      </div></li>
                   ))}</ul>
                 )}
               </Card>
-              <Card title="Aset dipegang" flush className="lg:col-span-2">
-                {d.assets.length === 0 ? <EmptyState title="Tidak ada aset" /> : (
+              <Card title="Aset dipegang" flush className="xl:col-span-2" actions={d.assets.length > 0 ? <Badge tone="neutral" dot={false}>{d.assets.length}</Badge> : undefined}>
+                {d.assets.length === 0 ? <MiniEmpty icon={<Package />} text="Tidak ada aset yang dipegang" /> : (
                   <ul className="divide-y">{d.assets.map((a) => (
-                    <li key={a.id} className="flex items-center gap-3 px-5 py-2.5 text-sm"><span className="flex-1">{a.name}<span className="ml-2 text-xs text-muted-foreground">{a.code}</span></span><ReqStatus status={a.condition_status} /></li>
+                    <li key={a.id} className="flex items-center gap-3 px-5 py-2.5 text-sm"><span className="min-w-0 flex-1 truncate">{a.name}<span className="ml-2 text-xs text-muted-foreground">{a.code}</span></span><ReqStatus status={a.condition_status} /></li>
                   ))}</ul>
                 )}
               </Card>
-              <Card title="Pinjaman" flush>
-                {d.loans.length === 0 ? <EmptyState title="Tidak ada pinjaman" /> : (
+              <Card title="Pinjaman" flush actions={d.loans.length > 0 ? <Badge tone="neutral" dot={false}>{d.loans.length}</Badge> : undefined}>
+                {d.loans.length === 0 ? <MiniEmpty icon={<Wallet />} text="Tidak ada pinjaman" /> : (
                   <ul className="divide-y">{d.loans.map((l) => (
                     <li key={l.id} className="flex items-center gap-3 px-5 py-2.5 text-sm"><span className="money flex-1">{rupiah(l.principal)}<span className="ml-2 text-xs text-muted-foreground">{l.paid_count}/{l.tenor}</span></span><ReqStatus status={l.status} /></li>
                   ))}</ul>
                 )}
               </Card>
             </div>
-          )}
+            )
+          })()}
           {tab === 'pekerjaan' && <Card><DL cols={3} items={P_FIELDS.filter((f) => f.section === 'pekerjaan').map((f) => [f.label, show(f)])} /></Card>}
           {tab === 'pribadi' && (
             <Card>
