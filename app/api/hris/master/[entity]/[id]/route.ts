@@ -7,7 +7,7 @@ import { softDelete } from '@/lib/server/trash'
 type P = { entity: string; id: string }
 
 function entityOf(name: string, user: CurrentUser, read = false) {
-  const e = MASTER[name]
+  const e = Object.hasOwn(MASTER, name) ? MASTER[name] : undefined
   if (!e) throw new ApiError(404, 'Data tidak ditemukan.')
   if (!canMenu(user, e.menu) && !(read && e.readMenus?.some((m) => canMenu(user, m)))) throw new ApiError(403, 'Anda tidak memiliki akses.')
   return e
