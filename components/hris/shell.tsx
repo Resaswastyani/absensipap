@@ -201,10 +201,10 @@ export function HrisShell({ user, children }: { user: HrisUser; children: ReactN
               </Link>
               <span className="mx-1 hidden h-7 w-px shrink-0 bg-border sm:block md:mx-2" aria-hidden />
               <nav aria-label="Lokasi" className="flex min-w-0 items-center gap-1.5 text-sm">
-                <span className="hidden text-muted-foreground xl:inline">HRIS</span>
+                <Link href="/hris" className="hidden rounded text-muted-foreground transition-colors hover:text-foreground hover:underline underline-offset-4 xl:inline">HRIS</Link>
                 <ChevronRight className="hidden size-3.5 shrink-0 text-muted-foreground/60 xl:block" />
                 {groupOfCurrent && <>
-                  <span className="hidden truncate text-muted-foreground xl:inline">{groupOfCurrent.label}</span>
+                  <Link href={groupOfCurrent.items[0].href} className="hidden truncate rounded text-muted-foreground transition-colors hover:text-foreground hover:underline underline-offset-4 xl:inline">{groupOfCurrent.label}</Link>
                   <ChevronRight className="hidden size-3.5 shrink-0 text-muted-foreground/60 xl:block" />
                 </>}
                 <span className="truncate font-semibold xl:font-medium">{current?.label ?? 'PAP People'}</span>
