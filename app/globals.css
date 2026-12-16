@@ -243,3 +243,4 @@
   .rtable.rtable-stats td[data-text]::before { font-size: 0.75rem; }
   .rtable.rtable-stats td[data-primary] .sub { margin-top: 1px; font-weight: 400; }
 }
+@media (max-width: 767px) { .rtable.rtable-stats td[data-desktop] { display: none; } }

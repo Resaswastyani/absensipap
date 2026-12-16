@@ -76,7 +76,7 @@ export function ReportsPage() {
                   <tr key={i}>
                     {d.columns.map((c, j) => (
                       <td key={c.key} data-primary={j === 1 || undefined} data-desktop={(j === 0 && d.columns.length > 2) || undefined} data-text={(j > 1 && c.kind !== 'money' && c.kind !== 'number') || undefined} data-label={c.label} className={cn((c.kind === 'money' || c.kind === 'number') && 'money md:text-right', j === 1 && 'font-medium')}>
-                        {fmt(r[c.key], c.kind)}{j === 1 && d.columns.length > 2 && <span className="sub md:hidden">{String(r[d.columns[0].key] ?? '')}</span>}
+                        {fmt(r[c.key], c.kind)}{j === 1 && d.columns.length > 2 && <span className="mt-0.5 block text-xs font-normal text-muted-foreground md:hidden">{String(r[d.columns[0].key] ?? '')}</span>}
                       </td>
                     ))}
                   </tr>
