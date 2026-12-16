@@ -53,6 +53,9 @@ export function HrisHome({ me, name, isAdmin }: { me: number; name: string; isAd
       {/* Sapaan */}
       <UICard className="relative overflow-hidden border-0 bg-[#0d2231] p-5 text-white sm:p-7 dark:bg-[#0f1f2c]">
         <div aria-hidden className="pointer-events-none absolute -top-24 -right-16 size-72 rounded-full bg-[#1ea7dc]/20 blur-3xl" />
+        {/* Logo PAP sebagai watermark banner */}
+        <img src="/logo-mark.png" alt="" aria-hidden width={512} height={512}
+          className="pointer-events-none absolute top-1/2 -right-10 size-56 -translate-y-1/2 -rotate-12 opacity-[0.07] brightness-0 invert select-none sm:-right-6 sm:size-72 lg:right-[38%] lg:size-80 xl:right-[34%]" />
         <div className="relative flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
           <div>
             <p className="text-sm text-white/65">{s ? longDate(s.today) : ' '}</p>
