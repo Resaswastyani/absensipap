@@ -34,7 +34,7 @@ function Sheet({ d }: { d: SlipData }) {
     </section>
   )
   return (
-    <article className="slip-sheet relative mx-auto flex w-full max-w-[210mm] flex-col gap-6 overflow-hidden bg-white p-6 text-[#111827] shadow-[0_8px_30px_rgba(13,34,49,0.12)] sm:p-[14mm] print:shadow-none">
+    <article className="slip-sheet relative mx-auto flex w-full max-w-[210mm] flex-col gap-6 sm:min-h-[297mm] overflow-hidden bg-white p-6 text-[#111827] shadow-[0_8px_30px_rgba(13,34,49,0.12)] sm:p-[14mm] print:shadow-none">
       <img src="/logo-mark.png" alt="" aria-hidden className="pointer-events-none absolute -right-16 -bottom-16 size-[90mm] -rotate-12 opacity-[0.04] select-none" />
       <div className="relative flex items-start justify-between gap-4 border-b-2 border-[#0d2231] pb-4">
         <div className="flex items-center gap-3">
