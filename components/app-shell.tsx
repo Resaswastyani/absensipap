@@ -16,7 +16,8 @@ import { Tip } from './ui/misc'
 
 type Role = 'admin' | 'employee'
 export type ShellUser = { name: string; nik: string; subtitle: string; canAttend?: boolean }
-type NavItem = { href: string; label: string; icon: typeof House; exact?: boolean }
+/** short: label ringkas untuk navigasi bawah di HP (ruang sempit). */
+type NavItem = { href: string; label: string; short?: string; icon: typeof House; exact?: boolean }
 
 const NAV: Record<Role, NavItem[]> = {
   employee: [
@@ -26,10 +27,10 @@ const NAV: Record<Role, NavItem[]> = {
     { href: '/hris', label: 'HRIS', icon: Briefcase },
   ],
   admin: [
-    { href: '/admin', label: 'Ringkasan', icon: LayoutDashboard, exact: true },
+    { href: '/admin', label: 'Ringkasan', short: 'Beranda', icon: LayoutDashboard, exact: true },
     { href: '/admin/karyawan', label: 'Karyawan', icon: Users },
-    { href: '/admin/absensi', label: 'Absensi', icon: CalendarCheck2 },
-    { href: '/admin/pengaturan', label: 'Pengaturan', icon: Settings },
+    { href: '/admin/absensi', label: 'Absensi', short: 'Rekap', icon: CalendarCheck2 },
+    { href: '/admin/pengaturan', label: 'Pengaturan', short: 'Atur', icon: Settings },
     { href: '/hris', label: 'HRIS', icon: Briefcase },
   ],
 }
@@ -60,7 +61,7 @@ export function AppShell({ role, user, children }: { role: Role; user: ShellUser
   const { theme, toggle } = useTheme()
   const [loggingOut, setLoggingOut] = useState(false)
   const items: NavItem[] = role === 'admin' && user.canAttend
-    ? [NAV.admin[0], { href: '/admin/absen', label: 'Absen saya', icon: Fingerprint }, ...NAV.admin.slice(1)]
+    ? [NAV.admin[0], { href: '/admin/absen', label: 'Absen saya', short: 'Absen', icon: Fingerprint }, ...NAV.admin.slice(1)]
     : NAV[role]
   const profileHref = role === 'admin' ? '/admin/profil' : '/karyawan/profil'
   const isActive = (href: string, exact?: boolean) => (exact ? pathname === href : pathname === href || pathname.startsWith(`${href}/`))
@@ -102,7 +103,7 @@ export function AppShell({ role, user, children }: { role: Role; user: ShellUser
           </Link>
 
           <nav className="flex flex-1 flex-col gap-1 overflow-y-auto p-3">
-            {items.map(({ href, label, icon: Icon, exact }) => {
+            {items.map(({ href, label, short, icon: Icon, exact }) => {
               const active = isActive(href, exact)
               const external = href === '/hris'
               const cls = cn(
@@ -179,13 +180,13 @@ export function AppShell({ role, user, children }: { role: Role; user: ShellUser
 
         {/* Navigasi bawah untuk HP */}
         <nav aria-label="Navigasi" className="fixed inset-x-0 bottom-0 z-30 border-t bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
-          <div className="mx-auto flex max-w-lg items-stretch justify-around px-2 py-1.5">
-            {items.map(({ href, label, icon: Icon, exact }) => {
+          <div className="mx-auto flex max-w-lg items-stretch justify-around px-1 py-1.5">
+            {items.map(({ href, label, short, icon: Icon, exact }) => {
               const active = isActive(href, exact)
               return (
-                <Link key={href} href={href} aria-current={active ? 'page' : undefined} className={cn('flex min-w-0 flex-1 flex-col items-center gap-1 rounded-md px-1 py-1.5 text-[11px] font-medium text-muted-foreground transition-colors', active && 'text-primary')}>
-                  <span className={cn('grid h-7 w-12 place-items-center rounded-full transition-colors', active && 'bg-primary/10')}><Icon className="size-[19px]" /></span>
-                  <span className="max-w-full truncate">{label}</span>
+                <Link key={href} href={href} aria-label={label} aria-current={active ? 'page' : undefined} className={cn('flex min-w-0 flex-1 flex-col items-center gap-1 rounded-lg px-0.5 py-1.5 text-[11px] font-medium text-muted-foreground transition-colors active:bg-muted', active && 'font-semibold text-primary')}>
+                  <span className={cn('grid h-7 w-11 place-items-center rounded-full transition-colors', active && 'bg-primary/12')}><Icon className="size-[19px]" /></span>
+                  <span className="max-w-full truncate">{short ?? label}</span>
                 </Link>
               )
             })}

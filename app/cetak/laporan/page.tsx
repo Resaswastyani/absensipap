@@ -79,7 +79,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
         <div className="px-3 pt-6 sm:px-6 print:p-0">
           <article className={`report-sheet relative isolate mx-auto w-full ${W} bg-white px-4 py-6 text-[#111] shadow-[0_1px_3px_rgba(0,0,0,0.12),0_10px_30px_rgba(0,0,0,0.08)] sm:px-[12mm] sm:py-[12mm] ${wide ? 'sm:min-h-[210mm]' : 'sm:min-h-[297mm]'}`}>
             <img src="/logo-mark.png" alt="" aria-hidden width={512} height={512}
-              className="report-mark pointer-events-none absolute top-1/2 left-1/2 -z-10 w-[60%] max-w-[120mm] -translate-x-1/2 -translate-y-1/2 opacity-[0.06] grayscale select-none" />
+              className="report-mark pointer-events-none fixed top-1/2 left-1/2 -z-10 w-[60%] max-w-[120mm] -translate-x-1/2 -translate-y-1/2 opacity-[0.08] select-none" />
 
             {/* Kop surat */}
             <div className="flex flex-col items-center text-center">

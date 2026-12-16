@@ -228,7 +228,7 @@ function watermark(png: Buffer, widths: number[], fromRow: number, rowCount: num
   const tableW = widths.reduce((t, w) => t + Math.round(w * 7 + 5), 0)
   const areaH = Math.max(0, rowCount - fromRow) * 24 // ±24 px per baris (18 pt)
   const size = Math.round(Math.max(140, Math.min(320, tableW * 0.4, Math.max(areaH, 200) * 0.9)))
-  return { png, col: 0, row: fromRow, dx: Math.max(0, Math.round((tableW - size) / 2)), dy: Math.max(0, Math.round((areaH - size) / 2)), w: size, h: size, alpha: 8 }
+  return { png, col: 0, row: fromRow, dx: Math.max(0, Math.round((tableW - size) / 2)), dy: Math.max(0, Math.round((areaH - size) / 2)), w: size, h: size, alpha: 12 }
 }
 
 /* ---------- Tabel laporan (satu sheet) ---------- */
