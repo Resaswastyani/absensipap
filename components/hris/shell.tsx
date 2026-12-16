@@ -154,7 +154,7 @@ export function HrisShell({ user, children }: { user: HrisUser; children: ReactN
     </div>
   )
 
-  const groupOfCurrent = groups.find((g) => !g.flat && g.label === activeGroup)
+  const groupOfCurrent = groups.find((g) => !g.flat && g.label === activeGroup && g.label !== 'HRIS')
 
   return (
     <ToastProvider>
