@@ -89,6 +89,13 @@ export function HrisShell({ user, children }: { user: HrisUser; children: ReactN
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
+  useEffect(() => {
+    if (!drawer) return
+    const onEsc = (e: KeyboardEvent) => { if (e.key === 'Escape') setDrawer(false) }
+    window.addEventListener('keydown', onEsc)
+    return () => window.removeEventListener('keydown', onEsc)
+  }, [drawer])
+
   const logout = async () => {
     try { await api('/api/auth/logout', { method: 'POST' }) } catch { /* tetap keluar */ }
     window.location.href = '/login'
