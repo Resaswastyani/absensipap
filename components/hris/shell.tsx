@@ -132,26 +132,29 @@ export function HrisShell({ user, children }: { user: HrisUser; children: ReactN
 
   const panel = shown && (
     <div className="hris-panel flex min-w-0 flex-1 flex-col">
-      <div className="px-4 pt-5 pb-3">
-        <p className="text-[11px] font-semibold tracking-[0.14em] text-primary uppercase">PAP People</p>
-        <h2 className="mt-1 text-[17px] font-semibold tracking-tight">{shown.label}</h2>
-        <p className="mt-0.5 text-xs text-muted-foreground">{shown.description}</p>
+      {/* Judul modul sejajar dengan header aplikasi */}
+      <div className="flex h-14 shrink-0 items-center gap-3 border-b pr-12 pl-4 md:h-16 lg:pr-4">
+        <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary"><shown.icon className="size-[17px]" /></span>
+        <span className="min-w-0 leading-tight">
+          <span className="block truncate text-[14px] font-semibold tracking-tight">{shown.label}</span>
+          <span className="block truncate text-[11.5px] text-muted-foreground">{shown.description}</span>
+        </span>
       </div>
-      <nav className="flex-1 overflow-y-auto px-2.5 pb-6" aria-label={`Menu ${shown.label}`}>
+      <nav className="flex-1 overflow-y-auto px-2.5 pt-2 pb-6" aria-label={`Menu ${shown.label}`}>
         {shown.sections.map((s, i) => (
-          <div key={s.label ?? i} className="mt-3 first:mt-0">
-            {s.label && <p className="px-2.5 pb-1.5 text-[11px] font-medium text-muted-foreground">{s.label}</p>}
-            <ul className="grid gap-px">
+          <div key={s.label ?? i} className={cn(i > 0 && 'mt-4')}>
+            {s.label && <p className="panel-section px-2.5 pt-1 pb-1.5">{s.label}</p>}
+            <ul className="grid gap-0.5">
               {s.items.map((it) => {
-                const Icon = it.icon
+                const Icon = it.icon ?? shown.icon
                 const active = isActive(it)
                 return (
                   <li key={it.href}>
                     <Link href={it.href} aria-current={active ? 'page' : undefined}
-                      className={cn('panel-link flex min-h-9 items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-[13.5px]', active && 'is-active')}>
-                      {Icon ? <Icon className="size-4 shrink-0 opacity-80" /> : <span className="dot size-1.5 shrink-0 rounded-full" aria-hidden />}
+                      className={cn('panel-link relative flex h-8 items-center gap-2.5 rounded-md px-2.5 text-[13px]', active && 'is-active')}>
+                      <Icon className="panel-icon size-4 shrink-0" />
                       <span className="min-w-0 flex-1 truncate">{it.label}</span>
-                      {it.badge === 'inbox' && inbox > 0 && <span className="rounded-md bg-primary px-1.5 text-[11px] leading-[18px] font-semibold text-primary-foreground">{inbox}</span>}
+                      {it.badge === 'inbox' && inbox > 0 && <span className="rounded-full bg-primary px-1.5 text-[10.5px] leading-[18px] font-semibold text-primary-foreground tabular-nums">{inbox}</span>}
                     </Link>
                   </li>
                 )
@@ -182,7 +185,7 @@ export function HrisShell({ user, children }: { user: HrisUser; children: ReactN
               <aside className="absolute inset-y-0 left-0 flex w-[min(22rem,92vw)] animate-in bg-card shadow-2xl duration-200 slide-in-from-left">
                 {rail(true)}
                 <div className="relative flex min-w-0 flex-1">
-                  <button className="absolute top-3 right-2 z-10 grid size-9 place-items-center rounded-lg text-muted-foreground hover:bg-muted" onClick={() => setDrawer(false)} aria-label="Tutup menu"><X className="size-5" /></button>
+                  <button className="absolute top-2.5 right-2 z-10 grid size-9 place-items-center rounded-lg text-muted-foreground hover:bg-muted" onClick={() => setDrawer(false)} aria-label="Tutup menu"><X className="size-5" /></button>
                   {panel}
                 </div>
               </aside>

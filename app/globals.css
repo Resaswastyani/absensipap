@@ -234,11 +234,14 @@
 [data-theme='dark'] .hris-rail .rail-btn.is-on { background: color-mix(in oklab, var(--primary) 22%, transparent); color: #fff; box-shadow: none; }
 .hris-rail .rail-btn:focus-visible, .hris-panel .panel-link:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 .hris-panel nav { scrollbar-width: thin; scrollbar-color: color-mix(in oklab, var(--foreground) 16%, transparent) transparent; }
-.hris-panel .panel-link { color: color-mix(in oklab, var(--foreground) 78%, transparent); transition: background 0.12s, color 0.12s; }
-.hris-panel .panel-link .dot { background: color-mix(in oklab, var(--foreground) 22%, transparent); }
+.hris-panel .panel-section { font-size: 10.5px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: color-mix(in oklab, var(--muted-foreground) 85%, transparent); }
+.hris-panel .panel-link { color: color-mix(in oklab, var(--foreground) 82%, transparent); font-weight: 500; transition: background 0.12s, color 0.12s; }
+.hris-panel .panel-icon { color: var(--muted-foreground); transition: color 0.12s; }
 .hris-panel .panel-link:hover { background: var(--muted); color: var(--foreground); }
-.hris-panel .panel-link.is-active { background: color-mix(in oklab, var(--primary) 11%, transparent); color: var(--primary); font-weight: 600; }
-.hris-panel .panel-link.is-active .dot { background: var(--primary); box-shadow: 0 0 0 3px color-mix(in oklab, var(--primary) 20%, transparent); }
+.hris-panel .panel-link:hover .panel-icon { color: var(--foreground); }
+.hris-panel .panel-link.is-active { background: color-mix(in oklab, var(--primary) 10%, transparent); color: var(--primary); font-weight: 600; }
+.hris-panel .panel-link.is-active .panel-icon { color: var(--primary); }
+.hris-panel .panel-link.is-active::before { content: ''; position: absolute; left: -10px; top: 6px; bottom: 6px; width: 3px; border-radius: 0 3px 3px 0; background: var(--primary); }
 .money { font-variant-numeric: tabular-nums; }
 
 /* Slip gaji siap cetak */
