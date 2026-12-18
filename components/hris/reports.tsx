@@ -23,7 +23,7 @@ const LIST = [
   { key: 'cuti_izin', title: 'Cuti & izin', desc: 'Semua cuti dan izin yang beririsan dengan periode.', icon: Palmtree },
   { key: 'lembur', title: 'Lembur', desc: 'Pengajuan lembur dan jam yang disetujui.', icon: Timer },
   { key: 'keuangan', title: 'Klaim, dinas & pinjaman', desc: 'Pengajuan bernilai uang.', icon: ReceiptText },
-  { key: 'pengajuan', title: 'Semua pengajuan', desc: 'Seluruh transaksi yang dibuat di periode ini.', icon: ClipboardList },
+  { key: 'pengajuan', title: 'Semua pengajuan', desc: 'Seluruh pengajuan yang dibuat di periode ini.', icon: ClipboardList },
   { key: 'payroll', title: 'Rekap payroll', desc: 'Bruto, BPJS, PPh21, THP per pegawai.', icon: Wallet },
   { key: 'pegawai', title: 'Data pegawai', desc: 'Direktori pegawai aktif.', icon: Users },
   { key: 'lap_cuti', title: 'Cuti pegawai', desc: 'Pengajuan cuti di periode ini.', icon: Palmtree },

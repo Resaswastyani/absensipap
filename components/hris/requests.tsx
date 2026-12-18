@@ -374,11 +374,11 @@ export function RequestsPage({ scope, me, isAdmin }: { scope: 'mine' | 'inbox' |
     return c
   }, [rows])
 
-  const title = { mine: 'Pengajuan saya', inbox: 'Persetujuan', all: 'Semua transaksi' }[scope]
+  const title = { mine: 'Pengajuan saya', inbox: 'Perlu persetujuan', all: 'Pengajuan pegawai' }[scope]
   const desc = {
     mine: 'Ajukan cuti, izin, lembur, klaim, dinas, dan lainnya. Pantau statusnya di sini.',
     inbox: 'Pengajuan yang menunggu keputusan Anda. Efeknya langsung tercatat ke absensi, saldo cuti, dan payroll.',
-    all: 'Seluruh transaksi pegawai. Gunakan filter jenis dan bulan untuk menelusuri.',
+    all: 'Seluruh pengajuan dari semua pegawai. Saring per jenis, status, atau bulan.',
   }[scope]
 
   return (
