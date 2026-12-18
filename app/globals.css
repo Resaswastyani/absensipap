@@ -221,26 +221,24 @@
 }
 
 /* =========================================================
-   HRIS — sidebar navy, konten tetap memakai token yang sama
+   PAP People (HRIS) — rel modul gelap + panel menu terang
    ========================================================= */
-.hris-side {
-  --side-bg: #0d2231;
-  --side-fg: #c9d6e1;
-  --side-muted: #7f95a8;
-  --side-hover: rgba(255, 255, 255, 0.06);
-  --side-active: rgba(30, 167, 220, 0.16);
-  --side-active-fg: #ffffff;
-  --side-border: rgba(255, 255, 255, 0.08);
-  background: var(--side-bg);
-  color: var(--side-fg);
+.hris-rail {
+  background: linear-gradient(180deg, #0b2a3c 0%, #08202f 100%);
+  color: #9fb6c8;
 }
-[data-theme='dark'] .hris-side { --side-bg: #0a131b; --side-border: rgba(255, 255, 255, 0.06); }
-.hris-side .side-link { color: var(--side-fg); }
-.hris-side .side-link:hover { background: var(--side-hover); color: #fff; }
-.hris-side .side-link[aria-current='page'] { background: var(--side-active); color: var(--side-active-fg); box-shadow: inset 2px 0 0 #1ea7dc; }
-.hris-side .side-group { color: var(--side-muted); }
-.hris-side .side-sep { border-color: var(--side-border); }
-.hris-side nav { scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.14) transparent; }
+[data-theme='dark'] .hris-rail { background: linear-gradient(180deg, #0a1c28 0%, #071520 100%); }
+.hris-rail .rail-btn { color: #9fb6c8; transition: background 0.15s, color 0.15s; }
+.hris-rail .rail-btn:hover { background: rgba(255, 255, 255, 0.07); color: #fff; }
+.hris-rail .rail-btn.is-on { background: #fff; color: #0b2a3c; box-shadow: 0 6px 16px -8px rgba(0, 0, 0, 0.6); }
+[data-theme='dark'] .hris-rail .rail-btn.is-on { background: color-mix(in oklab, var(--primary) 22%, transparent); color: #fff; box-shadow: none; }
+.hris-rail .rail-btn:focus-visible, .hris-panel .panel-link:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.hris-panel nav { scrollbar-width: thin; scrollbar-color: color-mix(in oklab, var(--foreground) 16%, transparent) transparent; }
+.hris-panel .panel-link { color: color-mix(in oklab, var(--foreground) 78%, transparent); transition: background 0.12s, color 0.12s; }
+.hris-panel .panel-link .dot { background: color-mix(in oklab, var(--foreground) 22%, transparent); }
+.hris-panel .panel-link:hover { background: var(--muted); color: var(--foreground); }
+.hris-panel .panel-link.is-active { background: color-mix(in oklab, var(--primary) 11%, transparent); color: var(--primary); font-weight: 600; }
+.hris-panel .panel-link.is-active .dot { background: var(--primary); box-shadow: 0 0 0 3px color-mix(in oklab, var(--primary) 20%, transparent); }
 .money { font-variant-numeric: tabular-nums; }
 
 /* Slip gaji siap cetak */
@@ -248,9 +246,11 @@
   .payslip { box-shadow: none !important; border: 0 !important; }
 }
 
-/* Kolom cari menu & garis pohon submenu */
-.hris-side .side-search { background: rgba(255, 255, 255, 0.06); box-shadow: inset 0 0 0 1px var(--side-border); color: var(--side-fg); transition: box-shadow 0.15s, background 0.15s; }
-.hris-side .side-search:focus-within { background: rgba(255, 255, 255, 0.09); box-shadow: inset 0 0 0 1px #1ea7dc; }
-.hris-side .side-tree::before { content: ''; position: absolute; left: 20px; top: 2px; bottom: 6px; width: 1px; background: var(--side-border); }
-.hris-side .side-tree .side-link[aria-current='page'] { box-shadow: none; }
-.hris-side .side-tree .side-link[aria-current='page']::before { content: ''; position: absolute; left: 19px; top: 8px; bottom: 8px; width: 3px; border-radius: 3px; background: #1ea7dc; }
+/* Beranda PAP People: kartu sapaan terang dengan aksen warna merek */
+.hris-hero {
+  background:
+    radial-gradient(60rem 18rem at 0% 0%, color-mix(in oklab, var(--primary) 13%, transparent), transparent 70%),
+    radial-gradient(30rem 14rem at 100% 100%, color-mix(in oklab, var(--success) 10%, transparent), transparent 70%),
+    var(--card);
+}
+.hris-hero::before { content: ''; position: absolute; inset: 0 0 auto; height: 3px; background: linear-gradient(90deg, var(--primary), color-mix(in oklab, var(--success) 80%, var(--primary))); }

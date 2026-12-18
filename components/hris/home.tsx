@@ -51,25 +51,29 @@ export function HrisHome({ me, name, isAdmin }: { me: number; name: string; isAd
   return (
     <div className="grid grid-cols-1 gap-6">
       {/* Sapaan */}
-      <UICard className="relative overflow-hidden border-0 bg-[#0d2231] p-5 text-white sm:p-7 dark:bg-[#0f1f2c]">
-        <div aria-hidden className="pointer-events-none absolute -top-24 -right-16 size-72 rounded-full bg-[#1ea7dc]/20 blur-3xl" />
-        {/* Logo PAP sebagai watermark banner */}
+      <UICard className="hris-hero relative overflow-hidden p-5 sm:p-7">
+        {/* Logo PAP transparan sebagai aksen */}
         <img src="/logo-mark.png" alt="" aria-hidden width={512} height={512}
-          className="pointer-events-none absolute top-1/2 -right-10 size-56 -translate-y-1/2 -rotate-12 opacity-[0.07] brightness-0 invert select-none sm:-right-6 sm:size-72 lg:right-[38%] lg:size-80 xl:right-[34%]" />
-        <div className="relative flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+          className="pointer-events-none absolute -right-12 -bottom-16 size-64 rotate-[8deg] opacity-[0.06] select-none sm:size-80" />
+        <div className="relative grid gap-6 xl:grid-cols-[minmax(0,1fr)_auto] xl:items-end">
           <div>
-            <p className="text-sm text-white/65">{s ? longDate(s.today) : ' '}</p>
-            <h1 className="mt-1 text-2xl font-semibold sm:text-[1.75rem]">{greeting()}, {name.split(' ')[0]}</h1>
-            <p className="mt-1.5 max-w-xl text-sm text-white/70">Kelola pengajuan, saldo cuti, dan slip gaji Anda di satu tempat.</p>
+            <p className="inline-flex items-center gap-2 rounded-full border bg-card/70 px-3 py-1 text-xs font-medium text-muted-foreground">
+              <span className="size-1.5 rounded-full bg-success" aria-hidden /> {s ? longDate(s.today) : 'Memuat…'}
+            </p>
+            <h1 className="mt-3 text-2xl font-semibold tracking-tight sm:text-[2rem]">{greeting()}, <span className="text-primary">{name.split(' ')[0]}</span></h1>
+            <p className="mt-1.5 max-w-xl text-sm text-muted-foreground">Semua urusan kepegawaian Anda — pengajuan, cuti, dan slip gaji — ada di PAP People.</p>
           </div>
-          <div className="grid grid-cols-3 gap-2 sm:grid-cols-6 lg:w-auto">
-            {QUICK.map((t) => (
-              <button key={t} onClick={() => setNewType(t)}
-                className="flex flex-col items-center gap-1.5 rounded-xl bg-white/[0.07] px-2 py-2.5 text-center text-[11.5px] font-medium text-white/90 ring-1 ring-white/10 transition-colors hover:bg-white/[0.13] focus-visible:ring-2 focus-visible:ring-[#1ea7dc] focus-visible:outline-none lg:w-[84px]">
-                <TypeIcon type={t} size={30} className="bg-white/10 text-white" />
-                <span className="leading-tight">{typeLabel(t).replace('Rencana Perjalanan Dinas', 'Dinas').replace('Koreksi Absensi', 'Koreksi').replace('Klaim / Reimburse', 'Klaim').replace('Izin / Sakit', 'Izin')}</span>
-              </button>
-            ))}
+          <div>
+            <p className="mb-2 text-xs font-medium text-muted-foreground">Ajukan cepat</p>
+            <div className="flex flex-wrap gap-2">
+              {QUICK.map((t) => (
+                <button key={t} onClick={() => setNewType(t)}
+                  className="inline-flex items-center gap-2 rounded-full border bg-card py-1 pr-3.5 pl-1 text-[13px] font-medium shadow-xs transition-all hover:-translate-y-px hover:border-primary/40 hover:shadow-sm focus-visible:ring-[3px] focus-visible:ring-ring/40 focus-visible:outline-none">
+                  <TypeIcon type={t} size={26} className="rounded-full" />
+                  {typeLabel(t).replace('Rencana Perjalanan Dinas', 'Dinas').replace('Koreksi Absensi', 'Koreksi').replace('Klaim / Reimburse', 'Klaim').replace('Izin / Sakit', 'Izin')}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
       </UICard>
