@@ -17,7 +17,7 @@ export function payslipSheet(d: SlipData, sheetName?: string): Sheet {
   push({ v: COMPANY, s: png ? S.titleIndent : S.title })
   push({ v: TAGLINE, s: png ? S.mutedIndent : S.muted }, { v: 'RAHASIA', s: S.badge })
   blank()
-  push({ v: `${(SLIP_KIND[d.kind] ?? 'Slip Gaji').toUpperCase()} — ${monthLabel(d.period).toUpperCase()}`, s: S.section }, { v: null, s: S.section })
+  push({ v: `${(SLIP_KIND[d.kind] ?? 'Slip Gaji').toUpperCase()} ${monthLabel(d.period).toUpperCase()}`, s: S.section }, { v: null, s: S.section })
   merges.push(`A${rows.length}:B${rows.length}`)
   blank()
   info('Nama', d.name)

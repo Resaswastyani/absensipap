@@ -33,7 +33,7 @@ function DynamicInput({ f, value, onChange }: { f: RequestField; value: string; 
     else if (f.source) opts = optionsFor(meta, f.source).map((o) => ({ value: String(o.id), label: o.name }))
     return (
       <NativeSelect id={id} value={value} onChange={(e) => onChange(e.target.value)} required={f.required}>
-        <option value="">{f.required ? 'Pilih…' : '— Tidak ada —'}</option>
+        <option value="">{f.required ? 'Pilih…' : 'Tidak ada'}</option>
         {opts.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
       </NativeSelect>
     )

@@ -131,7 +131,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
               </table>
             </div>
 
-            <p className="mt-6 text-[10px] text-[#8a96a3] italic">Dokumen ini dibuat otomatis oleh PAP People — {COMPANY}.</p>
+            <p className="mt-6 text-[10px] text-[#8a96a3] italic">Dokumen ini dibuat otomatis oleh PAP People, {COMPANY}.</p>
           </article>
         </div>
       )}

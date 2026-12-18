@@ -195,7 +195,7 @@ function CrudInput({ f, value, onChange, meta }: { f: CrudField; value: string |
       const opts = f.options ?? optionsFor(meta, f.source ?? '').map((o) => ({ value: String(o.id), label: o.name }))
       return (
         <NativeSelect id={id} value={v} required={f.required} onChange={(e) => onChange(e.target.value)}>
-          <option value="">{f.required ? 'Pilih…' : '— Tidak ada —'}</option>
+          <option value="">{f.required ? 'Pilih…' : 'Tidak ada'}</option>
           {opts.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
         </NativeSelect>
       )

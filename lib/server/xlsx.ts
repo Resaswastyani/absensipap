@@ -300,7 +300,7 @@ export function buildXlsx({ sheetName, title, period, cols, rows, note, address 
     ...rows.map((r, ri) => cols.map((c, i) => cell(r[i], c, ri % 2 === 1))),
   ]
   if (hasTotal) out.push(cols.map((c, i) => (i === 0 ? { v: 'TOTAL', s: S.totText } : sums[i] != null ? { v: sums[i], s: kindOf(c) === 'money' ? S.totMoney : S.totNumber } : { v: null, s: S.totText })))
-  out.push([], [{ v: note ?? `Dokumen ini dibuat otomatis oleh PAP People — ${COMPANY}.`, s: S.footnote }])
+  out.push([], [{ v: note ?? `Dokumen ini dibuat otomatis oleh PAP People, ${COMPANY}.`, s: S.footnote }])
 
   return buildWorkbook([{
     name: sheetName,

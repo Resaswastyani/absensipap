@@ -61,7 +61,7 @@ export function HrisHome({ me, name, isAdmin }: { me: number; name: string; isAd
               <span className="size-1.5 rounded-full bg-success" aria-hidden /> {s ? longDate(s.today) : 'Memuat…'}
             </p>
             <h1 className="mt-3 text-2xl font-semibold tracking-tight sm:text-[2rem]">{greeting()}, <span className="text-primary">{name.split(' ')[0]}</span></h1>
-            <p className="mt-1.5 max-w-xl text-sm text-muted-foreground">Semua urusan kepegawaian Anda — pengajuan, cuti, dan slip gaji — ada di PAP People.</p>
+            <p className="mt-1.5 max-w-xl text-sm text-muted-foreground">Pengajuan, saldo cuti, dan slip gaji Anda tersedia di satu tempat.</p>
           </div>
           <div>
             <p className="mb-2 text-xs font-medium text-muted-foreground">Ajukan cepat</p>

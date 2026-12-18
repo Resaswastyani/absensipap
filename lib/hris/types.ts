@@ -288,9 +288,9 @@ export const PERSONAL_FIELDS: { name: string; label: string; type?: 'text' | 'da
   { name: 'alamat_identitas', label: 'Alamat sesuai identitas', type: 'textarea' },
   { name: 'alamat_tinggal', label: 'Alamat tinggal', type: 'textarea' },
   { name: 'kode_pos', label: 'Kode pos' },
-  { name: 'darurat_nama', label: 'Kontak darurat — nama' },
-  { name: 'darurat_hubungan', label: 'Kontak darurat — hubungan' },
-  { name: 'darurat_hp', label: 'Kontak darurat — nomor HP' },
+  { name: 'darurat_nama', label: 'Kontak darurat (nama)' },
+  { name: 'darurat_hubungan', label: 'Kontak darurat (hubungan)' },
+  { name: 'darurat_hp', label: 'Kontak darurat (nomor HP)' },
   { name: 'sumber_kandidat', label: 'Sumber kandidat' },
   { name: 'disabilitas', label: 'Kategori disabilitas' },
 ]

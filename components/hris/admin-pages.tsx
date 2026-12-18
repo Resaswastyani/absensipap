@@ -196,15 +196,15 @@ export function SettingsPage() {
 }
 
 const PAYROLL_FIELDS: { name: string; label: string; unit: string; group: string }[] = [
-  { name: 'bpjs_kes_company', label: 'BPJS Kesehatan — perusahaan', unit: '%', group: 'BPJS Kesehatan' },
-  { name: 'bpjs_kes_employee', label: 'BPJS Kesehatan — pegawai', unit: '%', group: 'BPJS Kesehatan' },
+  { name: 'bpjs_kes_company', label: 'BPJS Kesehatan (perusahaan)', unit: '%', group: 'BPJS Kesehatan' },
+  { name: 'bpjs_kes_employee', label: 'BPJS Kesehatan (pegawai)', unit: '%', group: 'BPJS Kesehatan' },
   { name: 'bpjs_kes_max', label: 'Batas upah BPJS Kesehatan', unit: 'Rp', group: 'BPJS Kesehatan' },
-  { name: 'jht_company', label: 'JHT — perusahaan', unit: '%', group: 'BPJS Ketenagakerjaan' },
-  { name: 'jht_employee', label: 'JHT — pegawai', unit: '%', group: 'BPJS Ketenagakerjaan' },
-  { name: 'jkk_company', label: 'JKK — perusahaan', unit: '%', group: 'BPJS Ketenagakerjaan' },
-  { name: 'jkm_company', label: 'JKM — perusahaan', unit: '%', group: 'BPJS Ketenagakerjaan' },
-  { name: 'jp_company', label: 'Jaminan Pensiun — perusahaan', unit: '%', group: 'BPJS Ketenagakerjaan' },
-  { name: 'jp_employee', label: 'Jaminan Pensiun — pegawai', unit: '%', group: 'BPJS Ketenagakerjaan' },
+  { name: 'jht_company', label: 'JHT (perusahaan)', unit: '%', group: 'BPJS Ketenagakerjaan' },
+  { name: 'jht_employee', label: 'JHT (pegawai)', unit: '%', group: 'BPJS Ketenagakerjaan' },
+  { name: 'jkk_company', label: 'JKK (perusahaan)', unit: '%', group: 'BPJS Ketenagakerjaan' },
+  { name: 'jkm_company', label: 'JKM (perusahaan)', unit: '%', group: 'BPJS Ketenagakerjaan' },
+  { name: 'jp_company', label: 'Jaminan Pensiun (perusahaan)', unit: '%', group: 'BPJS Ketenagakerjaan' },
+  { name: 'jp_employee', label: 'Jaminan Pensiun (pegawai)', unit: '%', group: 'BPJS Ketenagakerjaan' },
   { name: 'jp_max', label: 'Batas upah Jaminan Pensiun', unit: 'Rp', group: 'BPJS Ketenagakerjaan' },
   { name: 'cutoff_day', label: 'Tanggal cut-off (0 = akhir bulan)', unit: 'tgl', group: 'Periode & lembur' },
   { name: 'work_days', label: 'Hari kerja per bulan', unit: 'hari', group: 'Periode & lembur' },

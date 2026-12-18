@@ -105,7 +105,7 @@ export function HrisShell({ user, children }: { user: HrisUser; children: ReactN
 
   const rail = (inDrawer: boolean) => (
     <div className="hris-rail flex w-[72px] shrink-0 flex-col items-center gap-1 py-3">
-      <Link href="/hris" className="mb-3 grid size-10 place-items-center rounded-xl bg-white shadow-sm" aria-label="PAP People — Beranda">
+      <Link href="/hris" className="mb-3 grid size-10 place-items-center rounded-xl bg-white shadow-sm" aria-label="Beranda PAP People">
         <img src="/logo-mark.png" alt="" width={512} height={512} className="size-7" />
       </Link>
       <nav className="flex flex-1 flex-col items-center gap-1" aria-label="Modul HRIS">

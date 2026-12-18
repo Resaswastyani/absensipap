@@ -66,7 +66,7 @@ export function ActivityLog({ embedded = false }: { embedded?: boolean }) {
 
   return (
     <div className="grid grid-cols-1 gap-6">
-      {!embedded && <PageHeader title="Log aktivitas" description="Semua aksi semua pengguna: login, tambah, ubah, hapus, persetujuan, ekspor — lengkap dengan perangkat yang dipakai." />}
+      {!embedded && <PageHeader title="Log aktivitas" description="Semua aksi semua pengguna: login, tambah, ubah, hapus, persetujuan, dan ekspor, lengkap dengan perangkat yang dipakai." />}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {([[Activity, 'Aktivitas', stats.total], [Users, 'Pengguna aktif', stats.users], [Smartphone, 'Dari HP / tablet', stats.mobile], [Monitor, 'Dari komputer', stats.desktop]] as const).map(([I, l, v]) => (
           <div key={l} className="flex items-center gap-3 rounded-xl border bg-card p-4">
