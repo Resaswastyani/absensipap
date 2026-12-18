@@ -94,12 +94,13 @@ export function Avatar({ name, size = 36, className }: { name: string; size?: nu
   )
 }
 
-export function EmptyState({ title, description, icon }: { title: string; description?: string; icon?: ReactNode }) {
+export function EmptyState({ title, description, icon, action }: { title: string; description?: string; icon?: ReactNode; action?: ReactNode }) {
   return (
     <div className="flex flex-col items-center gap-1.5 px-6 py-12 text-center">
       <span className="mb-2 grid size-11 place-items-center rounded-xl bg-muted text-muted-foreground [&_svg]:size-5">{icon ?? <Inbox />}</span>
       <p className="font-medium">{title}</p>
       {description && <p className="max-w-sm text-sm text-muted-foreground">{description}</p>}
+      {action && <div className="mt-3">{action}</div>}
     </div>
   )
 }

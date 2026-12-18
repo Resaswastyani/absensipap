@@ -50,6 +50,9 @@ function fmt(v: unknown, kind?: Col['kind']) {
   return String(v)
 }
 
+/** Laporan yang sumbernya hasil proses payroll: kosong berarti payroll periode itu belum dibuat. */
+const PAYROLL_REPORTS = new Set(['payroll', 'pph21', 'bpjs'])
+
 export function ReportsPage() {
   const [key, setKey] = useUrlState<string>('r', 'rekap_absensi')
   const [period, setPeriod] = useState<Period>('month')
@@ -115,7 +118,11 @@ export function ReportsPage() {
           {d && <span className="text-sm text-muted-foreground sm:ml-auto">{key !== 'pegawai' && <span className="font-medium text-foreground">{d.label} · </span>}{d.rows.length} baris</span>}
         </Toolbar>
         {error && <div className="p-4"><Alert tone="danger">{error}</Alert></div>}
-        {!d ? <div className="p-5"><Skeleton rows={6} /></div> : d.rows.length === 0 ? <EmptyState icon={<BarChart3 />} title="Tidak ada data untuk periode ini" /> : (
+        {!d ? <div className="p-5"><Skeleton rows={6} /></div> : d.rows.length === 0 ? (PAYROLL_REPORTS.has(key) ? (
+          <EmptyState icon={<Wallet />} title={`Payroll ${d.label} belum diproses`}
+            description="Laporan ini diambil dari hasil proses payroll. Buat atau hitung payroll untuk periode ini terlebih dahulu, lalu laporan akan terisi otomatis."
+            action={<Button variant="secondary" icon={<Wallet />} onClick={() => { window.location.href = '/hris/payroll' }}>Buka proses payroll</Button>} />
+        ) : <EmptyState icon={<BarChart3 />} title="Tidak ada data untuk periode ini" />) : (
           <Paged items={d.rows} resetKey={qs} filters={['department', 'status', 'jenis', 'tipe'].filter((k) => d.columns.some((c) => c.key === k)).map((k) => ({ label: d.columns.find((c) => c.key === k)!.label, get: (r: Record<string, unknown>) => (r[k] == null ? null : String(r[k])) }))}>{(pageRows) => (
             <div className="overflow-x-auto">
               <table className={cn('rtable', d.columns.filter((c) => c.kind === 'money' || c.kind === 'number').length >= 3 && 'rtable-stats')}>
